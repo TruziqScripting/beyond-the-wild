@@ -5,19 +5,35 @@
   if (year) year.textContent = String(new Date().getFullYear());
 
   function initReveal() {
-    var nodes = document.querySelectorAll(".reveal");
+    var nodes = Array.prototype.slice.call(document.querySelectorAll(".reveal"));
+    var show = function (node) {
+      node.classList.add("is-in");
+      node.classList.add("is-shown");
+    };
     if (reduceMotion || !("IntersectionObserver" in window)) {
-      nodes.forEach(function (node) { node.classList.add("is-in"); });
+      nodes.forEach(show);
       return;
     }
+    var seen = false;
+    var viewH = window.innerHeight || document.documentElement.clientHeight;
     var observer = new IntersectionObserver(function (entries) {
       entries.forEach(function (entry) {
         if (!entry.isIntersecting) return;
+        seen = true;
         entry.target.classList.add("is-in");
         observer.unobserve(entry.target);
       });
     }, { threshold: 0, rootMargin: "0px 0px -8% 0px" });
-    nodes.forEach(function (node) { observer.observe(node); });
+    nodes.forEach(function (node) {
+      var rect = node.getBoundingClientRect();
+      var inView = rect.bottom > 0 && rect.top < viewH;
+      if (inView) show(node);
+      else observer.observe(node);
+    });
+    // If the observer never calls back, keep every section readable.
+    window.setTimeout(function () {
+      if (!seen) nodes.forEach(show);
+    }, 800);
   }
 
   function initNav() {
