@@ -167,6 +167,11 @@ function paras(list, cls) {
   return arr(list).map((p) => '        <p' + (cls ? ' class="' + cls + '"' : "") + ">" + esc(p) + "</p>").join("\n") + "\n";
 }
 
+function slugify(value) {
+  const slug = String(value || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return slug || "note";
+}
+
 const renderers = {
   hero(section) {
     const h = cfg.hero;
@@ -218,29 +223,66 @@ const renderers = {
       '          <button class="filter" type="button" data-filter="' + esc(pl.id) + '" aria-pressed="false">' + esc(pl.label) + "</button>"
     ).join("\n");
     const statusWord = { upcoming: "Upcoming", placeholder: "Placeholder" };
+    const usedSlugs = new Set();
+    const records = [];
     const cards = posts.map((post, i) => {
-      const href = post.hrefKey ? "#" + idFor(post.hrefKey) : (post.href ? safeUrl(post.href) : "");
+      let slug = slugify(post.slug || post.title);
+      while (usedSlugs.has(slug)) slug += "-2";
+      usedSlugs.add(slug);
       const status = statusWord[post.status] || "";
       const kicker = (status ? status + " · " : "") + pillarLabel(post.pillar);
       const meta = [post.date, post.minutes ? post.minutes + " min read" : ""].filter(Boolean).join(" · ");
-      const thumb = imgTag(post.image, post.alt || post.title, { width: 320, height: 200, className: "journal-thumb" });
-      const body = '<div class="journal-body"><p class="journal-kicker">' + esc(kicker) + "</p><h3>" + esc(post.title) + "</h3>" +
+      const thumb = imgTag(post.image, "", { width: 320, height: 200, className: "journal-thumb" });
+      const text = '<div class="journal-body"><p class="journal-kicker">' + esc(kicker) + "</p><h3>" + esc(post.title) + "</h3>" +
         (post.excerpt ? '<p class="journal-excerpt">' + esc(post.excerpt) + "</p>" : "") +
-        (meta ? '<p class="journal-meta">' + esc(meta) + "</p>" : "") + "</div>";
+        (meta ? '<p class="journal-meta"><span>' + esc(meta) + '</span><span class="journal-cue">Read</span></p>' : '<p class="journal-meta"><span class="journal-cue">Read</span></p>') +
+        "</div>";
       const cls = "journal-post" + (i >= preview ? " is-extra" : "");
-      const open = href
-        ? '<a class="' + cls + '" href="' + esc(href) + '" data-pillar="' + esc(post.pillar) + '">'
-        : '<article class="' + cls + '" data-pillar="' + esc(post.pillar) + '">';
-      const close = href ? "</a>" : "</article>";
-      return "        " + open + thumb + body + close;
+      records.push({
+        slug,
+        title: post.title || "",
+        kicker,
+        meta,
+        excerpt: post.excerpt || "",
+        image: withVer(post.image || ""),
+        alt: post.alt || post.title || "",
+        body: arr(post.body).map((p) => String(p)),
+      });
+      return '        <button type="button" class="' + cls + '" id="post-' + esc(slug) + '" data-post="' + esc(slug) + '" data-pillar="' + esc(post.pillar) + '" aria-haspopup="dialog" aria-controls="story" aria-label="' + esc("Read " + (post.title || "story")) + '">' + thumb + text + "</button>";
     }).join("\n");
     const count = posts.length === 1 ? "1 note" : posts.length + " notes";
     const more = posts.length > preview
       ? '      <button class="btn journal-more" type="button" data-journal-more hidden>' + esc(j.moreLabel || "More stories") + "</button>\n"
       : "";
+    const data = JSON.stringify(records).replace(/</g, "\\u003c");
+    const soon = j.soon || "The full story is coming soon. Follow along on Instagram.";
+    const dialog = '  <dialog class="story" id="story" role="dialog" aria-modal="true" aria-labelledby="story-title">\n' +
+      '    <div class="story-sheet">\n' +
+      '      <button class="story-close" type="button" data-story-close>Close</button>\n' +
+      '      <div class="story-scroll">\n' +
+      '        <img class="story-photo" alt="" width="1200" height="750">\n' +
+      '        <div class="story-copy">\n' +
+      '          <p class="story-kicker"></p>\n' +
+      '          <h2 class="display" id="story-title"></h2>\n' +
+      '          <p class="story-meta"></p>\n' +
+      '          <p class="story-excerpt"></p>\n' +
+      '          <div class="story-body prose"></div>\n' +
+      '          <div class="story-soon">\n' +
+      '            <p>' + esc(soon) + "</p>\n" +
+      "            " + igPill("Follow the journey", true) + "\n" +
+      "          </div>\n" +
+      '          <div class="story-pager">\n' +
+      '            <button class="story-navbtn" type="button" data-story-prev>Previous</button>\n' +
+      '            <button class="story-navbtn" type="button" data-story-next>Next</button>\n' +
+      "          </div>\n" +
+      "        </div>\n" +
+      "      </div>\n" +
+      "    </div>\n" +
+      "  </dialog>\n" +
+      '  <script type="application/json" id="journal-data">' + data + "</script>";
     return '  <section class="section journal reveal" id="' + esc(section.id) + '" aria-labelledby="' + esc(section.id) + '-title">\n' +
       '    <div class="read">\n' +
-      '      <h2 class="display" id="' + esc(section.id) + '-title">' + esc(j.heading) + "</h2>\n" +
+      '      <h2 class="display" id="' + esc(section.id) + '-title" tabindex="-1">' + esc(j.heading) + "</h2>\n" +
       (j.intro ? '      <p class="lede">' + esc(j.intro) + "</p>\n" : "") +
       '      <div class="filters-fade">\n' +
       '        <div class="filters" role="toolbar" aria-label="Filter the journal">\n' +
@@ -250,7 +292,7 @@ const renderers = {
       '      <div class="journal-list" data-preview="' + preview + '">\n' + cards + "\n      </div>\n" +
       '      <p class="journal-empty" hidden>Nothing in this chapter yet.</p>\n' +
       more +
-      "    </div>\n  </section>";
+      "    </div>\n  </section>\n\n" + dialog;
   },
 
   social(section) {
