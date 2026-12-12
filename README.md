@@ -16,9 +16,9 @@ Open [`config.js`](config.js). That file holds the words, the section order, the
 |---|---|
 | Section order or menu labels | `sections`. Move a line to reorder. Delete a line to hide a section. The menu follows the list. |
 | About copy | `about`. The wording is fixed for now; the four cards are the `pillars` list. |
-| Pillars and gallery filters | `pillars`. The same four drive the About cards and the Work filters. |
-| Photos and films | `portfolio.items`, `hero.image`, `portugal.image`, `stories`. |
-| Instagram, TikTok, collaborations email | `socials`. |
+| Pillars and journal filters | `pillars`. The same four drive the About cards and the journal filters. |
+| Journal posts | `journal.posts`. Photos for the hero and Portugal are `hero.image` and `portugal.image`. |
+| Instagram | `socials`, and the wording in `social`. One card covers follow and collaborations. |
 | Footer line | `closing`. The About section ends on the same line. |
 | Creator name | `creatorName`. Leave it empty until the name is confirmed. |
 
@@ -31,23 +31,20 @@ Adventure frames belong under **Travel & Exploration** (`pillar: "travel"`).
 Search the repo for `PLACEHOLDER` and replace:
 
 - `creatorName` in `config.js`. It is intentionally empty. The page does not show a personal name until this is set. Then it is used in the title, the footer and the structured data.
-- The collaborations email (`socials`, the entry with `network: "email"`). Set `placeholder` to `false` once the address is real.
-- The TikTok URL. Set `placeholder` to `false` once the account exists, or remove that entry.
 - Every image under `assets/placeholders/` and every film URL. Drop a new file in `assets/` (or replace the file in place) and point `image` / `src` at it.
 - `seo.url`, `sitemap.xml` and `robots.txt` if you move off GitHub Pages onto a custom domain. Leave `seo.url` empty on GitHub Pages; the build detects it.
 
-Placeholder frames are also called out in the footer, on the TikTok link, and under the email address.
+Placeholder frames are called out in the footer. Instagram is the only profile, and collaborations are a direct message to that account.
 
-## Add a photo or a film
+## Add a journal note
 
-1. Copy an object in `portfolio.items`.
+1. Copy an object in `journal.posts`.
 2. Set `pillar` to `travel`, `nature`, `growth` or `lifestyle`.
-3. Set `type` to `photo` or `video`.
-4. Point `image` at the still. For a film, `src` is the mp4 and `image` is the poster.
+3. Point `image` at a small thumbnail.
+4. Set `status` to `"upcoming"` or `"placeholder"` when the note is not finished. Leave it off for a piece that is ready.
+5. Set `hrefKey` to a section key (`"portugal"`, …) when the card should open that part of the page.
 
-`wide: true` makes a tile span two columns on a large screen.
-
-Featured stories are `stories.items`. Set `hrefKey` to a section key (`"portugal"`, `"portfolio"`, …) when the card should open that part of the page. `stories.upcoming` is the “still to come” list.
+`journal.preview` is how many notes show before **More stories**.
 
 The hero still is `hero.image`. The build turns it into AVIF, WebP and JPEG sizes, plus the share image used for link previews. `hero.video` is optional and only attempted on a wide screen, with motion allowed and data-saver off. Phones keep the still.
 

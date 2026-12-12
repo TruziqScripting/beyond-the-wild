@@ -75,121 +75,67 @@
   var applyFilter = function () {};
 
   function initFilters() {
+    var list = document.querySelector(".journal-list");
+    var posts = list ? Array.prototype.slice.call(list.querySelectorAll(".journal-post")) : [];
     var buttons = Array.prototype.slice.call(document.querySelectorAll("[data-filter]"));
-    var cards = Array.prototype.slice.call(document.querySelectorAll(".gallery .card"));
-    var empty = document.querySelector(".gallery-empty");
+    var empty = document.querySelector(".journal-empty");
     var count = document.querySelector("[data-count]");
-    if (!buttons.length) return;
+    var more = document.querySelector("[data-journal-more]");
+    var preview = list ? parseInt(list.getAttribute("data-preview"), 10) || 6 : 6;
+    var clipped = true;
+    var current = "all";
+    if (!buttons.length && !posts.length) return;
 
     applyFilter = function (filter) {
+      current = filter || "all";
       buttons.forEach(function (button) {
-        button.setAttribute("aria-pressed", String((button.getAttribute("data-filter") || "all") === filter));
+        button.setAttribute("aria-pressed", String((button.getAttribute("data-filter") || "all") === current));
       });
-      var shown = 0;
-      cards.forEach(function (card) {
-        var match = filter === "all" || card.getAttribute("data-pillar") === filter;
-        card.hidden = !match;
-        if (match) shown += 1;
+      var matched = 0;
+      posts.forEach(function (post) {
+        var ok = current === "all" || post.getAttribute("data-pillar") === current;
+        if (!ok) {
+          post.hidden = true;
+          post.classList.remove("is-extra");
+          return;
+        }
+        matched += 1;
+        var extra = clipped && matched > preview;
+        post.classList.toggle("is-extra", extra);
+        post.hidden = extra;
       });
-      if (empty) empty.hidden = shown !== 0;
-      if (count) count.textContent = shown === 1 ? "1 frame" : shown + " frames";
+      if (empty) empty.hidden = matched !== 0;
+      if (count) count.textContent = matched === 1 ? "1 note" : matched + " notes";
+      if (more) more.hidden = !clipped || matched <= preview;
     };
 
     buttons.forEach(function (button) {
       button.addEventListener("click", function () {
+        clipped = true;
+        if (list) list.classList.add("is-clipped");
         applyFilter(button.getAttribute("data-filter") || "all");
       });
     });
     document.querySelectorAll("[data-pillar-link]").forEach(function (link) {
       link.addEventListener("click", function () {
+        clipped = true;
+        if (list) list.classList.add("is-clipped");
         applyFilter(link.getAttribute("data-pillar-link") || "all");
       });
     });
+    if (more) {
+      more.addEventListener("click", function () {
+        clipped = false;
+        if (list) list.classList.remove("is-clipped");
+        applyFilter(current);
+      });
+    }
+    if (list) list.classList.add("is-clipped");
     applyFilter("all");
-  }
-
-  function initLightbox() {
-    var dialog = document.querySelector("#lightbox");
-    var gallery = document.querySelector(".gallery");
-    if (!dialog || !gallery || typeof dialog.showModal !== "function") return;
-
-    var image = dialog.querySelector(".lb-img");
-    var video = dialog.querySelector(".lb-video");
-    var title = dialog.querySelector(".lb-title");
-    var location = dialog.querySelector(".lb-loc");
-    var error = dialog.querySelector(".lb-error");
-    var hero = document.querySelector("[data-hero-video]");
-    if (!image || !video || !title || !location) return;
-
-    var items = [];
-    var index = 0;
-
-    function visible() {
-      return Array.prototype.filter.call(gallery.querySelectorAll(".card"), function (card) { return !card.hidden; });
-    }
-
-    function show(next) {
-      items = visible();
-      if (!items.length) return;
-      index = (next + items.length) % items.length;
-      var card = items[index];
-      var type = card.getAttribute("data-type");
-      title.textContent = card.getAttribute("data-title") || "";
-      var bits = [card.getAttribute("data-pillar-label"), card.getAttribute("data-location")].filter(Boolean);
-      location.textContent = bits.join(" · ");
-      if (error) error.hidden = true;
-
-      if (type === "video") {
-        image.hidden = true;
-        video.hidden = false;
-        video.poster = card.getAttribute("data-poster") || "";
-        video.src = card.getAttribute("data-src") || "";
-        video.play().catch(function () { /* Controls stay if autoplay is refused. */ });
-      } else {
-        video.pause();
-        video.removeAttribute("src");
-        video.hidden = true;
-        image.hidden = false;
-        image.alt = card.getAttribute("data-alt") || card.getAttribute("data-title") || "";
-        image.src = card.getAttribute("data-src") || card.getAttribute("href") || "";
-      }
-      if (hero && hero.classList.contains("is-on")) hero.pause();
-      if (!dialog.open) dialog.showModal();
-    }
-
-    gallery.addEventListener("click", function (event) {
-      var card = event.target.closest ? event.target.closest(".card") : null;
-      if (!card || !gallery.contains(card)) return;
-      event.preventDefault();
-      items = visible();
-      show(items.indexOf(card));
-    });
-
-    var closeBtn = dialog.querySelector("[data-lb-close]");
-    var prevBtn = dialog.querySelector("[data-lb-prev]");
-    var nextBtn = dialog.querySelector("[data-lb-next]");
-    if (closeBtn) closeBtn.addEventListener("click", function () { dialog.close(); });
-    if (prevBtn) prevBtn.addEventListener("click", function () { show(index - 1); });
-    if (nextBtn) nextBtn.addEventListener("click", function () { show(index + 1); });
-    dialog.addEventListener("click", function (event) {
-      if (event.target === dialog) dialog.close();
-    });
-    dialog.addEventListener("close", function () {
-      video.pause();
-      video.removeAttribute("src");
-      video.load();
-      if (hero && hero.classList.contains("is-on")) hero.play().catch(function () {});
-    });
-    dialog.addEventListener("keydown", function (event) {
-      if (event.key === "ArrowRight") { event.preventDefault(); show(index + 1); }
-      if (event.key === "ArrowLeft") { event.preventDefault(); show(index - 1); }
-    });
-    video.addEventListener("error", function () { if (error) error.hidden = false; });
   }
 
   initReveal();
   initNav();
   initHeroFilm();
   initFilters();
-  initLightbox();
 })();
