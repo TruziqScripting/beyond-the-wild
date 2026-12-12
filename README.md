@@ -18,7 +18,7 @@ Open [`config.js`](config.js). That file holds the words, the section order, the
 | About copy | `about`. The wording is fixed for now; the four cards are the `pillars` list. |
 | Pillars and journal filters | `pillars`. The same four drive the About cards and the journal filters. |
 | Journal posts | `journal.posts`. Photos for the hero and Portugal are `hero.image` and `portugal.image`. |
-| Instagram | `socials`. Follow and collaborations both use this link. |
+| Instagram | `socials`, and the wording in `social`. One card covers follow and collaborations. |
 | Footer line | `closing`. The About section ends on the same line. |
 | Creator name | `creatorName`. Leave it empty until the name is confirmed. |
 

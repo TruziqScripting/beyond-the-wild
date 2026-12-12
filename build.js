@@ -159,12 +159,16 @@ function linkAttrs(s) {
 }
 const instagram = socials.find((s) => s.network === "instagram");
 const IG_ICON = "<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"4\"/><circle cx=\"17.5\" cy=\"6.5\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/></svg>";
-function igCard(verb) {
+function igPill(label, primary) {
   if (!instagram) return "";
-  return '<a class="ig-link" href="' + esc(instagram.href) + '"' + linkAttrs(instagram) + '>' +
-    '<span class="ig-icon" aria-hidden="true">' + IG_ICON + "</span>" +
-    '<span class="ig-handle">' + esc(instagram.label) + "</span>" +
-    '<span class="ig-go">' + esc(verb) + ' <span aria-hidden="true">→</span></span></a>';
+  return '<a class="ig-pill' + (primary ? " ig-pill-primary" : "") + '" href="' + esc(instagram.href) + '"' + linkAttrs(instagram) + ">" + esc(label) + "</a>";
+}
+function igCard(follow, collab) {
+  if (!instagram) return "";
+  return '<div class="ig-card">' +
+    '<span class="ig-id"><span class="ig-icon" aria-hidden="true">' + IG_ICON + "</span>" +
+    '<span class="ig-handle">' + esc(instagram.label) + "</span></span>" +
+    '<span class="ig-actions">' + igPill(follow, true) + igPill(collab, false) + "</span></div>";
 }
 
 function paras(list, cls) {
@@ -298,18 +302,7 @@ const renderers = {
       "      " + labelHtml(index, s.eyebrow) +
       '      <h2 class="display" id="' + esc(section.id) + '-title">' + esc(s.heading) + "</h2>\n" +
       (s.intro ? '      <p class="lede">' + esc(s.intro) + "</p>\n" : "") +
-      "      " + igCard((instagram && instagram.verb) || "Follow the journey") + "\n" +
-      "    </div>\n  </section>";
-  },
-
-  contact(section, index) {
-    const c = cfg.contact;
-    return '  <section class="section contact reveal" id="' + esc(section.id) + '" aria-labelledby="' + esc(section.id) + '-title">\n' +
-      '    <div class="wrap">\n' +
-      "      " + labelHtml(index, c.eyebrow) +
-      '      <h2 class="display" id="' + esc(section.id) + '-title">' + esc(c.heading) + "</h2>\n" +
-      (c.intro ? '      <p class="lede">' + esc(c.intro) + "</p>\n" : "") +
-      "      " + igCard(c.action || "DM for collabs") + "\n" +
+      "      " + igCard(s.follow || "Follow the journey", s.collab || "DM for collabs") + "\n" +
       "    </div>\n  </section>";
   },
 
@@ -322,7 +315,6 @@ const renderers = {
       (links ? '    <nav class="footer-nav" aria-label="Sections">' + links + "</nav>\n" : "") +
       '    <div class="footer-row">\n' +
       (name ? "      <span>" + esc(name) + "</span>\n" : "") +
-      (instagram ? '      <a href="' + esc(instagram.href) + '"' + linkAttrs(instagram) + ">" + esc(instagram.label) + "</a>\n" : "") +
       '      <span>© <span id="year">' + String(new Date().getFullYear()) + "</span> " + esc(cfg.name) + "</span>\n" +
       "    </div>\n" +
       (f.note ? '    <p class="placeholder-note">' + esc(f.note) + "</p>\n" : "") +

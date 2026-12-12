@@ -60,7 +60,6 @@ module.exports = {
     { id: "portugal", key: "portugal", nav: "Portugal" },
     { id: "journal", key: "journal", nav: "Journal" },
     { id: "follow", key: "social", nav: "Follow" },
-    { id: "contact", key: "contact", nav: "Contact" },
     { id: "colophon", key: "footer" },
   ],
 
@@ -289,16 +288,11 @@ module.exports = {
   },
 
   social: {
-    eyebrow: "Follow the journey",
-    heading: "Come further out.",
-    intro: "Frames and notes from Portugal and beyond.",
-  },
-
-  contact: {
-    eyebrow: "Collaborations",
-    heading: "Let’s make something that feels like the wild.",
-    intro: "Brand work, press, and journeys worth taking together. Send a DM.",
-    action: "DM for collabs",
+    eyebrow: "Instagram",
+    heading: "Follow & collaborate",
+    intro: "Follow the journey or send a DM for collaborations.",
+    follow: "Follow the journey",
+    collab: "DM for collabs",
   },
 
   footer: {
