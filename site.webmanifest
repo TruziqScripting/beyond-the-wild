@@ -4,8 +4,8 @@
   "description": "Explore beyond the ordinary. Travel, animals, and a new chapter in Portugal.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0c0e0c",
-  "theme_color": "#0c0e0c",
+  "background_color": "#f6f2ea",
+  "theme_color": "#f6f2ea",
   "icons": [
     {
       "src": "assets/mark.svg",

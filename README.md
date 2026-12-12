@@ -1,6 +1,6 @@
 # Beyond The Wild
 
-A one-page portfolio for **Beyond The Wild**: travel, animals and nature, personal and professional growth, and the life being built in Portugal. Dark, cinematic, and edited from a single config file.
+A one-page portfolio for **Beyond The Wild**: travel, animals and nature, personal and professional growth, and the life being built in Portugal. Light, earthy, and edited from a single config file.
 
 The site keeps the [travel portfolio template](https://github.com/TruziqScripting/portfolio-template-travel) build. There is no framework. `config.js` is baked into real HTML so search engines, link previews and phones get the page without running JavaScript. GitHub Pages hosts it. A push to `main` that changes the config, the design or a photo runs the Build site action and republishes.
 

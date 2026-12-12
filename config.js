@@ -26,11 +26,11 @@ module.exports = {
   // structured data. While it is empty, none of those show a personal name.
   creatorName: "",
 
-  // Clay accent on the dark page. Buttons and small labels use it.
+  // Terracotta accent on the light page. Buttons and small labels use it.
   // background / ink are the page colours the contrast check measures against.
   accent: "#C56B4A",
-  background: "#0C0E0C",
-  ink: "#F4EFE6",
+  background: "#F6F2EA",
+  ink: "#2A2622",
 
   // Square mark. Used for the favicon only (the header is the wordmark).
   photo: "assets/mark.svg",
