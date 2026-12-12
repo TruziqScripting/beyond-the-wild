@@ -126,14 +126,6 @@ function heroPicture(hero) {
   return imgTag(src, "", { width: 2400, height: 1600, priority: true });
 }
 
-function labelHtml(index, text, emoji) {
-  return '<p class="section-label">' +
-    (index ? '<span class="index">' + esc(index) + "</span> " : "") +
-    esc(text) +
-    (emoji ? ' <span class="label-emoji" aria-hidden="true">' + emoji + "</span>" : "") +
-    "</p>\n";
-}
-
 const NETWORK_NAMES = { instagram: "Instagram", linkedin: "LinkedIn", x: "X", github: "GitHub", youtube: "YouTube", tiktok: "TikTok", email: "Email", website: "Website" };
 const socials = arr(cfg.socials).filter((s) => s && s.url).map((s) => {
   const network = NETWORK_NAMES[s.network] ? s.network : "website";
@@ -179,7 +171,6 @@ const renderers = {
   hero(section) {
     const h = cfg.hero;
     const work = idFor("journal");
-    const next = nextId("hero");
     const video = safeUrl(h.video);
     return '  <section class="hero" id="' + esc(section.id) + '" aria-label="Introduction">\n' +
       '    <div class="hero-media" aria-hidden="true">\n' +
@@ -188,20 +179,17 @@ const renderers = {
       '      <div class="hero-shade"></div>\n' +
       "    </div>\n" +
       '    <div class="hero-copy">\n' +
-      (h.eyebrow ? '      <p class="eyebrow">' + esc(h.eyebrow) + "</p>\n" : "") +
       "      <h1>\n        <span>" + esc(h.titleLead) + '</span>\n        <span class="mid">' + esc(h.titleMid) + "</span>\n        <span>" + esc(h.titleEnd) + "</span>\n      </h1>\n" +
       (h.tagline ? '      <p class="tagline">' + esc(h.tagline) + "</p>\n" : "") +
-      (h.support ? '      <p class="support">' + esc(h.support) + "</p>\n" : "") +
       (cfg.journal ? '      <a class="btn" href="#' + esc(work) + '">' + esc(h.cta || "Read the journal") + ' <span aria-hidden="true">→</span></a>\n' : "") +
-      "    </div>\n" +
-      '    <div class="hero-bottom">\n' +
-      (h.meta ? '      <p class="hero-meta">' + esc(h.meta) + "</p>\n" : "") +
-      (next ? '      <a class="scroll-cue" href="#' + esc(next) + '"><span>' + esc(h.scroll || "Scroll") + '</span><span class="scroll-line" aria-hidden="true"></span></a>\n' : "") +
       "    </div>\n  </section>";
   },
 
-  about(section, index) {
+  about(section) {
     const a = cfg.about;
+    const before = arr(a.before);
+    const lead = before[0] || "";
+    const opening = before.slice(1);
     const cards = pillars.map((p) =>
       '        <li><a class="pillar-card" href="#' + esc(idFor("journal")) + '" data-pillar-link="' + esc(p.id) + '">' +
       '<span class="pillar-emoji" aria-hidden="true">' + (p.emoji || "") + "</span>" +
@@ -209,49 +197,20 @@ const renderers = {
       '<span class="pillar-text">' + esc(p.text) + "</span></span></a></li>"
     ).join("\n");
     return '  <section class="section about reveal" id="' + esc(section.id) + '" aria-labelledby="' + esc(section.id) + '-title">\n' +
-      '    <div class="wrap about-layout">\n' +
-      '      <div class="about-lead">\n' +
-      '        <header class="about-head">\n' +
-      "          " + labelHtml(index, a.eyebrow, a.emoji) +
-      '          <h2 class="display" id="' + esc(section.id) + '-title">' + esc(a.heading) + "</h2>\n" +
-      "        </header>\n" +
-      '        <div class="about-copy">\n' + paras(a.before) + "        </div>\n" +
-      "      </div>\n" +
-      '      <div class="about-side">\n' +
-      (a.cardsLabel ? '        <p class="cards-label">' + esc(a.cardsLabel) + "</p>\n" : "") +
-      '        <ul class="pillar-cards">\n' + cards + "\n        </ul>\n" +
-      "      </div>\n" +
-      '      <div class="about-rest">\n' +
-      '        <div class="about-copy">\n' + paras(a.after) +
-      (a.signoff ? '          <p class="signoff">' + esc(a.signoff) + "</p>\n" : "") +
-      (cfg.closing ? '          <p class="about-closing">' + esc(cfg.closing) + "</p>\n" : "") +
-      "        </div>\n" +
+      '    <div class="read">\n' +
+      '      <h2 class="display" id="' + esc(section.id) + '-title">' + esc(a.heading) + "</h2>\n" +
+      (lead ? '      <p class="lead">' + esc(lead) + "</p>\n" : "") +
+      (opening.length ? '      <div class="prose">\n' + paras(opening) + "      </div>\n" : "") +
+      (a.cardsLabel ? '      <p class="cards-label">' + esc(a.cardsLabel) + "</p>\n" : "") +
+      '      <ul class="pillar-cards">\n' + cards + "\n      </ul>\n" +
+      '      <div class="prose">\n' + paras(a.after) +
+      (a.signoff ? '        <p class="signoff">' + esc(a.signoff) + "</p>\n" : "") +
+      (cfg.closing ? '        <p class="about-closing">' + esc(cfg.closing) + "</p>\n" : "") +
       "      </div>\n" +
       "    </div>\n  </section>";
   },
 
-  portugal(section, index) {
-    const p = cfg.portugal;
-    const points = arr(p.points).map((pt, i) =>
-      '            <li><span>0' + (i + 1) + "</span><div><b>" + esc(pt.label) + "</b><p>" + esc(pt.text) + "</p></div></li>"
-    ).join("\n");
-    return '  <section class="portugal reveal" id="' + esc(section.id) + '" aria-labelledby="' + esc(section.id) + '-title">\n' +
-      '    <div class="portugal-layout">\n' +
-      '      <div class="portugal-photo">\n' +
-      "        " + imgTag(p.image, p.imageAlt, { width: p.width || 1400, height: p.height || 1750, sizes: "(min-width: 880px) 58vw, 100vw" }) + "\n" +
-      (p.location ? '        <p class="photo-caption">' + esc(p.location) + "</p>\n" : "") +
-      "      </div>\n" +
-      '      <div class="portugal-panel">\n        <div>\n' +
-      "          " + labelHtml(index, p.eyebrow) +
-      '          <h2 class="display" id="' + esc(section.id) + '-title">' + esc(p.heading) + "</h2>\n" +
-      (p.lede ? '          <p class="lede">' + esc(p.lede) + "</p>\n" : "") +
-      '          <div class="body">\n' + paras(p.paragraphs).replace(/^        /gm, "            ") + "          </div>\n" +
-      (points ? '          <ol class="points">\n' + points + "\n          </ol>\n" : "") +
-      (cfg.journal ? '          <a class="btn btn-ink" href="#' + esc(idFor("journal")) + '">' + esc(p.cta || "Read the journal") + ' <span aria-hidden="true">→</span></a>\n' : "") +
-      "        </div>\n      </div>\n    </div>\n  </section>";
-  },
-
-  journal(section, index) {
+  journal(section) {
     const j = cfg.journal;
     const posts = arr(j.posts);
     const preview = j.preview || 6;
@@ -280,8 +239,7 @@ const renderers = {
       ? '      <button class="btn journal-more" type="button" data-journal-more hidden>' + esc(j.moreLabel || "More stories") + "</button>\n"
       : "";
     return '  <section class="section journal reveal" id="' + esc(section.id) + '" aria-labelledby="' + esc(section.id) + '-title">\n' +
-      '    <div class="wrap">\n' +
-      "      " + labelHtml(index, j.eyebrow) +
+      '    <div class="read">\n' +
       '      <h2 class="display" id="' + esc(section.id) + '-title">' + esc(j.heading) + "</h2>\n" +
       (j.intro ? '      <p class="lede">' + esc(j.intro) + "</p>\n" : "") +
       '      <div class="filters-fade">\n' +
@@ -295,11 +253,10 @@ const renderers = {
       "    </div>\n  </section>";
   },
 
-  social(section, index) {
+  social(section) {
     const s = cfg.social;
     return '  <section class="section social reveal" id="' + esc(section.id) + '" aria-labelledby="' + esc(section.id) + '-title">\n' +
-      '    <div class="wrap">\n' +
-      "      " + labelHtml(index, s.eyebrow) +
+      '    <div class="read">\n' +
       '      <h2 class="display" id="' + esc(section.id) + '-title">' + esc(s.heading) + "</h2>\n" +
       (s.intro ? '      <p class="lede">' + esc(s.intro) + "</p>\n" : "") +
       "      " + igCard(s.follow || "Follow the journey", s.collab || "DM for collabs") + "\n" +
@@ -307,7 +264,6 @@ const renderers = {
   },
 
   footer(section) {
-    const f = cfg.footer || {};
     const name = (cfg.creatorName && String(cfg.creatorName).trim()) || "";
     const links = navItems.map(([id, label]) => '<a href="#' + esc(id) + '">' + esc(label) + "</a>").join("");
     return '  <footer class="footer" id="' + esc(section.id) + '">\n' +
@@ -317,35 +273,21 @@ const renderers = {
       (name ? "      <span>" + esc(name) + "</span>\n" : "") +
       '      <span>© <span id="year">' + String(new Date().getFullYear()) + "</span> " + esc(cfg.name) + "</span>\n" +
       "    </div>\n" +
-      (f.note ? '    <p class="placeholder-note">' + esc(f.note) + "</p>\n" : "") +
       "  </footer>";
   },
 };
 
-function nextId(key) {
-  const list = arr(cfg.sections);
-  const i = list.findIndex((s) => s && s.key === key);
-  for (let n = i + 1; n < list.length; n++) {
-    const s = list[n];
-    if (s && s.key && s.key !== "footer" && cfg[s.key] && renderers[s.key]) return s.id;
-  }
-  return "";
-}
-
 const rendered = [];
 const navItems = [];
 const plan = [];
-let count = 0;
 arr(cfg.sections).forEach((section) => {
   if (!section || !section.key) return;
   if (!renderers[section.key]) { warn("Unknown section key: " + section.key + " (add a renderer in build.js)"); return; }
   if (cfg[section.key] == null) return;
-  const numbered = section.key !== "hero" && section.key !== "footer";
-  const index = numbered ? String(++count).padStart(2, "0") : "";
   if (section.nav) navItems.push([section.id, section.nav]);
-  plan.push({ section, index });
+  plan.push(section);
 });
-plan.forEach(({ section, index }) => rendered.push(renderers[section.key](section, index)));
+plan.forEach((section) => rendered.push(renderers[section.key](section)));
 
 const navHtml = navItems.map(([id, label]) => '<a href="#' + esc(id) + '" data-nav>' + esc(label) + "</a>").join("\n      ");
 const menuHtml = navItems.map(([id, label]) => '<a href="#' + esc(id) + '">' + esc(label) + "</a>").join("\n      ");

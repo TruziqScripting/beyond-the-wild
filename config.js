@@ -49,15 +49,12 @@ module.exports = {
   // Shared by the footer and the last line of About. Keep this wording.
   closing: "Beyond the Wild — Discover more. Experience more. Live beyond the familiar.",
 
-  // Shown at the bottom of the mobile menu.
-  menuNote: "My journey to a new life in Portugal. Travel, wildlife & life abroad.",
-
   // Page order is this list's order. `id` is the URL hash. `nav` is the menu
   // label — omit it to keep a section on the page but out of the menu.
+  // The Portugal chapter lives in About and in the journal notes, not as its own section.
   sections: [
     { id: "top", key: "hero" },
     { id: "about", key: "about", nav: "About" },
-    { id: "portugal", key: "portugal", nav: "Portugal" },
     { id: "journal", key: "journal", nav: "Journal" },
     { id: "follow", key: "social", nav: "Follow" },
     { id: "colophon", key: "footer" },
@@ -93,16 +90,12 @@ module.exports = {
   ],
 
   hero: {
-    eyebrow: "Sharing the journey beyond the familiar",
     // Styled as BEYOND / the / WILD. CSS uppercases the large lines.
     titleLead: "Beyond",
     titleMid: "the",
     titleEnd: "Wild",
     tagline: "Explore beyond the ordinary. Capture what matters. Experience more.",
-    support: "Travel, wildlife & life abroad. Real stories, tips & inspiration — from a new life in Portugal.",
     cta: "Read the journal",
-    meta: "Travel · Wildlife · Life abroad",
-    scroll: "Scroll",
     // PLACEHOLDER — full-bleed still. Swap the path for a photograph of your own.
     // JPG, PNG or WebP. The build makes AVIF, WebP and a share image from it.
     image: "assets/placeholders/hero.jpg",
@@ -114,8 +107,6 @@ module.exports = {
   // About — keep this wording. Headings, the four cards and the closing lines
   // are styled by the build. The four cards are the pillars above.
   about: {
-    eyebrow: "About me",
-    emoji: "🌍",
     heading: "The person behind the journey.",
     before: [
       "Hey, welcome! I’m the person behind Beyond the Wild.",
@@ -133,32 +124,10 @@ module.exports = {
     signoff: "🌿 Let’s explore beyond the familiar.",
   },
 
-  portugal: {
-    eyebrow: "Life abroad",
-    heading: "My journey to a new life in Portugal.",
-    location: "Lisbon",
-    lede: "The familiar was a place. Lisbon is the chapter I am in now.",
-    paragraphs: [
-      "At the end of October 2026 I moved to Lisbon for a year of living and working in Portugal. A new coast, a different pace, and a front door that opens onto ordinary days that no longer look like the old ones.",
-      "I want this part of the journal to stay honest: the work of a new life, the surprises, and notes that are actually useful. Still ahead are a castle above the city, and the gardens I keep walking back to.",
-    ],
-    points: [
-      { label: "Real stories", text: "The move, as it happens. Not a highlight reel." },
-      { label: "Tips", text: "Notes from building a life in a new country." },
-      { label: "The wider journey", text: "Travel and the natural world, seen from a home in Lisbon." },
-    ],
-    cta: "Read the journal",
-    // PLACEHOLDER — a Lisbon tram, standing in until a frame from the move replaces it.
-    image: "assets/placeholders/stories/lisbon.jpg",
-    imageAlt: "A yellow tram on a cobbled street in Lisbon, signed for Estrela",
-    width: 1400,
-    height: 1750,
-  },
-
   journal: {
-    eyebrow: "The journal",
     heading: "From the journal.",
-    intro: "Short notes from the road and from Lisbon.",
+    // The old Life in Portugal section lives here: the move, then the notes.
+    intro: "I moved to Lisbon at the end of October 2026. Notes from the road and from that chapter.",
     moreLabel: "More stories",
     preview: 6,
     // Copy a post to add one. status: "upcoming" or "placeholder" when it is not a finished piece.
@@ -172,7 +141,6 @@ module.exports = {
         minutes: 4,
         image: "assets/placeholders/stories/lisbon.jpg",
         alt: "A yellow tram on a cobbled street in Lisbon, signed for Estrela",
-        hrefKey: "portugal",
       },
       {
         title: "Samsun, in the notebook",
@@ -288,17 +256,13 @@ module.exports = {
   },
 
   social: {
-    eyebrow: "Instagram",
     heading: "Follow & collaborate",
     intro: "Follow the journey or send a DM for collaborations.",
     follow: "Follow the journey",
     collab: "DM for collabs",
   },
 
-  footer: {
-    // Visible note so placeholder frames are obvious on the page, not only in this file.
-    note: "Frames on this page are placeholders. Swap the paths in config.js.",
-  },
+  footer: {},
 
   // Instagram is the only profile. Follow and collaborations both use this link.
   socials: [
