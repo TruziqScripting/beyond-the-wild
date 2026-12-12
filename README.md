@@ -42,7 +42,7 @@ Search this file for `PLACEHOLDER` before replacing frames. Instagram is the onl
 2. Set `pillar` to `travel`, `nature`, `growth` or `lifestyle`.
 3. Point `image` at a small thumbnail.
 4. Set `status` to `"upcoming"` or `"placeholder"` when the note is not finished. Leave it off for a piece that is ready.
-5. Set `hrefKey` to a section key (`"about"`, `"journal"`, `"social"`) when the card should open that part of the page.
+5. Leave `body` as `[]` until you have the story. Add paragraphs there when you do. Every card opens that story in a popup. An empty `body` shows the excerpt and a note to follow on Instagram.
 
 `journal.preview` is how many notes show before **More stories**.
 

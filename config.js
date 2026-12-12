@@ -131,7 +131,16 @@ module.exports = {
     moreLabel: "More stories",
     preview: 6,
     // Copy a post to add one. status: "upcoming" or "placeholder" when it is not a finished piece.
-    // hrefKey opens another section. image is a small thumbnail.
+    // image is the card thumbnail and the picture at the top of the story popup.
+    // body is optional: an array of paragraphs shown in the popup. Leave it as []
+    // until the story is written. Do not invent paragraphs. An empty body shows the
+    // excerpt plus a short note that the full story is coming, with the Instagram link.
+    // Example:
+    //   body: [
+    //     "First paragraph of the story.",
+    //     "Second paragraph.",
+    //   ],
+    soon: "The full story is coming soon. Follow along on Instagram.",
     posts: [
       {
         title: "First impressions of Lisbon",
@@ -141,6 +150,7 @@ module.exports = {
         minutes: 4,
         image: "assets/placeholders/stories/lisbon.jpg",
         alt: "A yellow tram on a cobbled street in Lisbon, signed for Estrela",
+        body: [],
       },
       {
         title: "Samsun, in the notebook",
@@ -151,6 +161,7 @@ module.exports = {
         image: "assets/placeholders/stories/samsun.jpg",
         alt: "Samsun at sunset, the city on the far shore under an orange sky",
         status: "placeholder",
+        body: [],
       },
       {
         title: "A castle in Lisbon",
@@ -161,6 +172,7 @@ module.exports = {
         image: "assets/placeholders/gallery/porto-after-dark.jpg",
         alt: "The Dom Luís I Bridge lit at dusk over the river in Porto, standing in for a Lisbon castle note",
         status: "upcoming",
+        body: [],
       },
       {
         title: "The gardens",
@@ -171,6 +183,7 @@ module.exports = {
         image: "assets/placeholders/gallery/the-planted-walk.jpg",
         alt: "A garden path between flowering hedges",
         status: "upcoming",
+        body: [],
       },
       {
         title: "First day at work",
@@ -181,6 +194,7 @@ module.exports = {
         image: "assets/placeholders/gallery/the-page-unfinished.jpg",
         alt: "A fountain pen writing on lined paper",
         status: "upcoming",
+        body: [],
       },
       {
         title: "The quiet work of care",
@@ -191,6 +205,7 @@ module.exports = {
         image: "assets/placeholders/gallery/the-quiet-work-of-care.jpg",
         alt: "Two guinea pigs eating carrot on a wooden floor",
         status: "placeholder",
+        body: [],
       },
       {
         title: "Gold in the grass",
@@ -201,6 +216,7 @@ module.exports = {
         image: "assets/placeholders/gallery/gold-in-the-grass.jpg",
         alt: "A lion standing in green grass",
         status: "placeholder",
+        body: [],
       },
       {
         title: "Sun on the valley",
@@ -211,6 +227,7 @@ module.exports = {
         image: "assets/placeholders/gallery/sun-on-the-valley.jpg",
         alt: "Sunlight breaking through cloud over a green mountain valley",
         status: "placeholder",
+        body: [],
       },
       {
         title: "The path up",
@@ -221,6 +238,7 @@ module.exports = {
         image: "assets/placeholders/gallery/the-path-up.jpg",
         alt: "A person hiking along a high mountain path",
         status: "placeholder",
+        body: [],
       },
       {
         title: "A night with the trees",
@@ -231,6 +249,7 @@ module.exports = {
         image: "assets/placeholders/gallery/a-night-with-the-trees.jpg",
         alt: "A lit tent among trees at night",
         status: "placeholder",
+        body: [],
       },
       {
         title: "The long shelf",
@@ -241,6 +260,7 @@ module.exports = {
         image: "assets/placeholders/gallery/the-long-shelf.jpg",
         alt: "Bookshelves in a library, with a row of hanging bulbs",
         status: "placeholder",
+        body: [],
       },
       {
         title: "A red pause",
@@ -251,6 +271,7 @@ module.exports = {
         image: "assets/placeholders/gallery/a-red-pause.jpg",
         alt: "A red fox looking toward the camera",
         status: "placeholder",
+        body: [],
       },
     ],
   },
