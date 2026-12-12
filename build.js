@@ -5,8 +5,7 @@
  *
  *   config.js  +  template.html  ──►  index.html, sitemap.xml, robots.txt
  *
- * The generated index.html contains all your text as real HTML, so search engines,
- * link previews and screen readers see everything without running any JavaScript.
+ * Section order comes from config.sections. Each key has a renderer below.
  */
 const fs = require("fs");
 const path = require("path");
@@ -17,15 +16,11 @@ const root = __dirname;
 const cfg = require("./config.js");
 const warn = (m) => console.warn("⚠  " + m);
 
-// ── helpers ────────────────────────────────────────────────────────────────
 const esc = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const num = (i) => String(i + 1).padStart(2, "0");
 const arr = (v) => (Array.isArray(v) ? v : v ? [v] : []);
-const exists = (p) => fs.existsSync(path.join(root, p));
+const exists = (p) => p && fs.existsSync(path.join(root, p));
 const fileVer = (p) => (exists(p) ? crypto.createHash("sha1").update(fs.readFileSync(path.join(root, p))).digest("hex").slice(0, 8) : "0");
-const lines = (v) => arr(v).map((t) => "<span>" + esc(t) + "</span>").join("");
 
-// Public site URL: config.seo.url → GitHub Actions env → git remote → none.
 function siteUrl() {
   let u = (cfg.seo && cfg.seo.url) || "";
   const fromRepo = (owner, repo) => {
@@ -49,222 +44,410 @@ function siteUrl() {
 const url = siteUrl();
 if (!url) warn("No site URL found. Set seo.url in config.js so canonical links, the sitemap and link previews work.");
 
-// ── accent colour ───────────────────────────────────────────────────────────
-const PAGE_BG = "#F5EDE0", INK = "#10303A";
+function normHex(h, fallback) {
+  let x = String(h || fallback).trim();
+  if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(x)) return fallback;
+  if (x.length === 4) x = "#" + x.slice(1).split("").map((c) => c + c).join("");
+  return x.toUpperCase();
+}
 const lin = (h, i) => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
 const lum = (h) => 0.2126 * lin(h, 1) + 0.7152 * lin(h, 3) + 0.0722 * lin(h, 5);
 const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 const toHex = (n) => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, "0");
-const mixBlack = (h, t) => "#" + [1, 3, 5].map((i) => toHex(parseInt(h.slice(i, i + 2), 16) * (1 - t))).join("");
-let accent = String(cfg.accent || "#B5451F").trim();
-if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(accent)) { warn("accent must be a hex colour like #B5451F. Using terracotta."); accent = "#B5451F"; }
-if (accent.length === 4) accent = "#" + accent.slice(1).split("").map((c) => c + c).join("");
-accent = accent.toUpperCase();
-// Text on accent-coloured buttons: whichever of white / deep ink reads better.
-const onAccent = contrast(accent, "#FFFFFF") >= contrast(accent, INK) ? "#FFFFFF" : INK;
-// Small accent-coloured text on the sand background: darken the accent until it reaches WCAG AA (4.5:1).
+const mix = (h, t, toward) => "#" + [1, 3, 5].map((i) => toHex(parseInt(h.slice(i, i + 2), 16) + (toward - parseInt(h.slice(i, i + 2), 16)) * t)).join("");
+
+const PAGE_BG = normHex(cfg.background, "#0C0E0C");
+const DARK = "#0C0E0C";
+const SAND = "#E7DCC8";
+let accent = normHex(cfg.accent, "#C56B4A");
+if (accent !== String(cfg.accent || "").trim().toUpperCase() && !/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(cfg.accent || "").trim())) {
+  warn("accent must be a hex colour like #C56B4A. Using clay.");
+}
+const onAccent = contrast(accent, "#FFFFFF") >= contrast(accent, DARK) ? "#FFFFFF" : DARK;
 let accentInk = accent;
-for (let t = 0; contrast(accentInk, PAGE_BG) < 4.5 && t < 1; t += 0.04) accentInk = mixBlack(accent, t);
-if (contrast(accent, PAGE_BG) < 2.5) warn("Your accent colour is very light on the sand background. Buttons stay readable, but a deeper colour looks better.");
+const inkToward = lum(PAGE_BG) < 0.4 ? 255 : 0;
+for (let t = 0; contrast(accentInk, PAGE_BG) < 4.5 && t < 1; t += 0.04) accentInk = mix(accent, t, inkToward);
+let accentDeep = accent;
+for (let t = 0; contrast(accentDeep, SAND) < 4.5 && t < 1; t += 0.04) accentDeep = mix(accent, t, 0);
 
-// ── photo (optimised variants if present, otherwise the file itself) ───────
-if (!exists(cfg.photo)) warn("photo not found: " + cfg.photo);
-const hasVariants = exists("assets/img/avatar-264.jpg") && exists("assets/img/avatar-264.avif") && exists("assets/img/avatar-264.webp");
-const imgVer = hasVariants ? fileVer("assets/img/avatar-264.jpg") : fileVer(cfg.photo);
-const q = (p) => p + "?v=" + imgVer;
-function photo(ws, sizes, cls, size, priority) {
-  const alt = esc(cfg.photoAlt || cfg.name);
-  const attrs = " width=\"" + size + "\" height=\"" + size + "\" " + (priority === true ? "fetchpriority=\"high\"" : priority ? "loading=\"eager\"" : "loading=\"lazy\"") + " decoding=\"async\"";
-  if (!hasVariants) return "<img class=\"" + cls + "\" src=\"" + q(cfg.photo) + "\" alt=\"" + alt + "\"" + attrs + ">";
-  const set = (ext) => ws.map((x) => q("assets/img/avatar-" + x + "." + ext) + " " + x + "w").join(", ");
-  const mid = ws[1];
-  return "<picture><source type=\"image/avif\" srcset=\"" + set("avif") + "\" sizes=\"" + sizes + "\"><source type=\"image/webp\" srcset=\"" + set("webp") + "\" sizes=\"" + sizes + "\">" +
-    "<img class=\"" + cls + "\" src=\"" + q("assets/img/avatar-" + mid + ".jpg") + "\" srcset=\"" + set("jpg") + "\" sizes=\"" + sizes + "\" alt=\"" + alt + "\"" + attrs + "></picture>";
+function safeUrl(u) {
+  const s = String(u == null ? "" : u).trim();
+  if (!s) return "";
+  if (/^(https?:\/\/|mailto:|#|assets\/|\.\/)/i.test(s)) return s;
+  warn("Blocked URL: " + s);
+  return "";
+}
+function withVer(p) {
+  if (!p) return "";
+  if (/^https?:\/\//i.test(p)) return p;
+  return p + "?v=" + fileVer(p);
 }
 
-// Wide cover picture: SVG/unknown formats are used as-is, rasters get optimised variants (optimize-images.js).
-function cover(hero) {
-  if (!hero.cover) return "";
-  if (!exists(hero.cover)) { warn("cover not found: " + hero.cover); return ""; }
-  const alt = esc(hero.coverAlt || "");
-  const sizes = "(max-width: 1200px) 100vw, 1120px";
-  if (/\.svg$/i.test(hero.cover) || !exists("assets/img/cover-1440.jpg")) {
-    return "<img class=\"cover-img\" src=\"" + hero.cover + "?v=" + fileVer(hero.cover) + "\" alt=\"" + alt + "\" width=\"1600\" height=\"700\" decoding=\"async\" fetchpriority=\"high\">";
+const pillars = arr(cfg.pillars);
+function pillarById(id) { return pillars.find((p) => p.id === id); }
+function pillarLabel(id) { const p = pillarById(id); return p ? p.label : id; }
+function idFor(key) {
+  const found = arr(cfg.sections).find((s) => s && s.key === key);
+  return found && found.id ? found.id : key;
+}
+
+const PLAY = '<svg width="14" height="16" viewBox="0 0 14 16" fill="currentColor" aria-hidden="true"><path d="M1 1.2v13.6L13 8 1 1.2z"/></svg>';
+
+function imgTag(src, alt, o) {
+  o = o || {};
+  if (!src) return "";
+  if (!/^https?:\/\//i.test(src) && !exists(src)) warn("image not found: " + src);
+  const attrs = [
+    'src="' + esc(withVer(src)) + '"',
+    'alt="' + esc(alt || "") + '"',
+  ];
+  if (o.width) attrs.push('width="' + o.width + '"');
+  if (o.height) attrs.push('height="' + o.height + '"');
+  if (o.sizes) attrs.push('sizes="' + o.sizes + '"');
+  attrs.push(o.priority ? 'fetchpriority="high" decoding="async"' : 'loading="lazy" decoding="async"');
+  return "<img " + attrs.join(" ") + ">";
+}
+
+function heroPicture(hero) {
+  const src = hero.image;
+  if (!src) return "";
+  if (!exists(src)) { warn("hero image not found: " + src); return ""; }
+  const sizes = "100vw";
+  if (exists("assets/img/hero-1600.jpg") && exists("assets/img/hero-1600.avif")) {
+    const v = fileVer("assets/img/hero-1600.jpg");
+    const widths = [800, 1200, 1600, 2000].filter((w) => exists("assets/img/hero-" + w + ".jpg"));
+    const set = (ext) => widths.map((w) => "assets/img/hero-" + w + "." + ext + "?v=" + v + " " + w + "w").join(", ");
+    const mid = widths.indexOf(1600) >= 0 ? 1600 : widths[widths.length - 1];
+    return '<picture><source type="image/avif" srcset="' + set("avif") + '" sizes="' + sizes + '">' +
+      '<source type="image/webp" srcset="' + set("webp") + '" sizes="' + sizes + '">' +
+      '<img src="assets/img/hero-' + mid + '.jpg?v=' + v + '" srcset="' + set("jpg") + '" sizes="' + sizes + '" alt="" width="2400" height="1600" decoding="async" fetchpriority="high"></picture>';
   }
-  const v = fileVer("assets/img/cover-1440.jpg");
-  const set = (ext) => [800, 1440, 2000].map((x) => "assets/img/cover-" + x + "." + ext + "?v=" + v + " " + x + "w").join(", ");
-  return "<picture><source type=\"image/avif\" srcset=\"" + set("avif") + "\" sizes=\"" + sizes + "\"><source type=\"image/webp\" srcset=\"" + set("webp") + "\" sizes=\"" + sizes + "\">" +
-    "<img class=\"cover-img\" src=\"assets/img/cover-1440.jpg?v=" + v + "\" srcset=\"" + set("jpg") + "\" sizes=\"" + sizes + "\" alt=\"" + alt + "\" width=\"1600\" height=\"700\" decoding=\"async\" fetchpriority=\"high\"></picture>";
+  return imgTag(src, "", { width: 2400, height: 1600, priority: true });
 }
 
-// ── icons ──────────────────────────────────────────────────────────────────
-const svg = (inner, size, sw) => "<svg width=\"" + size + "\" height=\"" + size + "\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"" + (sw || 1.8) + "\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">" + inner + "</svg>";
-const ICONS = {
-  instagram: "<rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"4\"/><circle cx=\"17.5\" cy=\"6.5\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/>",
-  linkedin: "<path d=\"M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-2-2 2 2 0 0 0-2 2v7h-4v-7a6 6 0 0 1 6-6z\"/><rect width=\"4\" height=\"12\" x=\"2\" y=\"9\"/><circle cx=\"4\" cy=\"4\" r=\"2\"/>",
-  x: "<path d=\"M4 4l16 16M20 4L4 20\"/>",
-  github: "<path d=\"M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4\"/><path d=\"M9 18c-4.51 2-5-2-7-2\"/>",
-  youtube: "<path d=\"M2.5 17a24.12 24.12 0 0 1 0-10 2 2 0 0 1 1.4-1.4 49.56 49.56 0 0 1 16.2 0A2 2 0 0 1 21.5 7a24.12 24.12 0 0 1 0 10 2 2 0 0 1-1.4 1.4 49.55 49.55 0 0 1-16.2 0A2 2 0 0 1 2.5 17\"/><path d=\"m10 15 5-3-5-3z\"/>",
-  tiktok: "<path d=\"M9 12a4 4 0 1 0 4 4V4a5 5 0 0 0 5 5\"/>",
-  email: "<rect width=\"20\" height=\"16\" x=\"2\" y=\"4\" rx=\"2\"/><path d=\"m22 7-10 6L2 7\"/>",
-  website: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M2 12h20\"/><path d=\"M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z\"/>",
-};
-const HOBBY_ICONS = {
-  plane: "<path d=\"M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z\"/>",
-  compass: "<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m16.24 7.76-1.804 5.411a2 2 0 0 1-1.265 1.265L7.76 16.24l1.804-5.411a2 2 0 0 1 1.265-1.265z\"/>",
-  star: "<path d=\"m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z\"/>",
-  bike: "<circle cx=\"5.5\" cy=\"16.5\" r=\"3.5\"/><circle cx=\"18.5\" cy=\"16.5\" r=\"3.5\"/><path d=\"M5.5 16.5 9 10h5l4.5 6.5\"/><path d=\"M14 10l-1.5-3.5H10\"/><path d=\"M15 6.5h2.5l1 3\"/>",
-  camera: "<path d=\"M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z\"/><circle cx=\"12\" cy=\"13\" r=\"3\"/>",
-  music: "<path d=\"M9 18V5l12-2v13\"/><circle cx=\"6\" cy=\"18\" r=\"3\"/><circle cx=\"18\" cy=\"16\" r=\"3\"/>",
-  book: "<path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20\"/>",
-};
+function labelHtml(index, text, emoji) {
+  return '<p class="section-label">' +
+    (index ? '<span class="index">' + esc(index) + "</span> " : "") +
+    esc(text) +
+    (emoji ? ' <span class="label-emoji" aria-hidden="true">' + emoji + "</span>" : "") +
+    "</p>\n";
+}
+
 const NETWORK_NAMES = { instagram: "Instagram", linkedin: "LinkedIn", x: "X", github: "GitHub", youtube: "YouTube", tiktok: "TikTok", email: "Email", website: "Website" };
-const VERBS = { instagram: "Follow", linkedin: "Connect", x: "Follow", github: "Follow", youtube: "Subscribe", tiktok: "Follow", email: "Say hi", website: "Visit" };
-
 const socials = arr(cfg.socials).filter((s) => s && s.url).map((s) => {
-  const network = ICONS[s.network] ? s.network : "website";
-  let href = String(s.url).trim();
-  if (network === "email" && !/^mailto:/i.test(href)) href = "mailto:" + href;
+  const network = NETWORK_NAMES[s.network] ? s.network : "website";
+  let raw = String(s.url).trim();
+  if (network === "email" && !/^mailto:/i.test(raw)) raw = "mailto:" + raw;
+  const href = safeUrl(raw);
   return {
-    network, href,
-    label: s.label || NETWORK_NAMES[network],
-    name: NETWORK_NAMES[network],
-    verb: s.verb || VERBS[network],
-    ext: !/^mailto:/i.test(href),
+    network,
+    href,
+    label: s.label || NETWORK_NAMES[network] || "Link",
+    name: NETWORK_NAMES[network] || "Link",
+    verb: s.verb || "Open",
+    placeholder: !!s.placeholder,
+    place: s.place || "social",
+    ext: href && !/^mailto:/i.test(href),
   };
-});
-const linkAttrs = (s) => (s.ext ? " target=\"_blank\" rel=\"noopener\"" : "");
-const first = socials[0];
+}).filter((s) => s.href);
 
-// ── sections ───────────────────────────────────────────────────────────────
-const nav = Object.assign({ about: "About", places: "Places", focus: "Focus", values: "Values", philosophy: "Philosophy", contact: "Contact" }, cfg.nav || {});
+function linkAttrs(s) {
+  if (!s.ext) return "";
+  const rel = s.network === "instagram" ? "noopener noreferrer me" : "noopener noreferrer";
+  return ' target="_blank" rel="' + rel + '"';
+}
+const instagram = socials.find((s) => s.network === "instagram");
+const emailSocial = socials.find((s) => s.place === "contact" || s.network === "email");
+
+function paras(list, cls) {
+  return arr(list).map((p) => '        <p' + (cls ? ' class="' + cls + '"' : "") + ">" + esc(p) + "</p>").join("\n") + "\n";
+}
+
+const renderers = {
+  hero(section) {
+    const h = cfg.hero;
+    const work = idFor("portfolio");
+    const next = nextId("hero");
+    const video = safeUrl(h.video);
+    return '  <section class="hero" id="' + esc(section.id) + '" aria-label="Introduction">\n' +
+      '    <div class="hero-media" aria-hidden="true">\n' +
+      "      " + heroPicture(h) + "\n" +
+      (video ? '      <video class="hero-video" data-hero-video data-src="' + esc(video) + '" poster="' + esc(withVer(h.image)) + '" muted loop playsinline preload="none"></video>\n' : "") +
+      '      <div class="hero-shade"></div>\n' +
+      "    </div>\n" +
+      '    <div class="hero-copy">\n' +
+      (h.eyebrow ? '      <p class="eyebrow">' + esc(h.eyebrow) + "</p>\n" : "") +
+      "      <h1>\n        <span>" + esc(h.titleLead) + '</span>\n        <span class="mid">' + esc(h.titleMid) + "</span>\n        <span>" + esc(h.titleEnd) + "</span>\n      </h1>\n" +
+      (h.tagline ? '      <p class="tagline">' + esc(h.tagline) + "</p>\n" : "") +
+      (h.support ? '      <p class="support">' + esc(h.support) + "</p>\n" : "") +
+      (cfg.portfolio ? '      <a class="btn" href="#' + esc(work) + '">' + esc(h.cta || "View the work") + ' <span aria-hidden="true">→</span></a>\n' : "") +
+      "    </div>\n" +
+      '    <div class="hero-bottom">\n' +
+      (h.meta ? '      <p class="hero-meta">' + esc(h.meta) + "</p>\n" : "") +
+      (next ? '      <a class="scroll-cue" href="#' + esc(next) + '"><span>' + esc(h.scroll || "Scroll") + '</span><span class="scroll-line" aria-hidden="true"></span></a>\n' : "") +
+      "    </div>\n  </section>";
+  },
+
+  about(section, index) {
+    const a = cfg.about;
+    const cards = pillars.map((p) =>
+      '        <li><a class="pillar-card" href="#' + esc(idFor("portfolio")) + '" data-pillar-link="' + esc(p.id) + '">' +
+      '<span class="pillar-emoji" aria-hidden="true">' + (p.emoji || "") + "</span>" +
+      "<span><span class=\"pillar-title\">" + esc(p.label) + "</span>" +
+      '<span class="pillar-text">' + esc(p.text) + "</span></span></a></li>"
+    ).join("\n");
+    return '  <section class="section about reveal" id="' + esc(section.id) + '" aria-labelledby="' + esc(section.id) + '-title">\n' +
+      '    <div class="wrap">\n' +
+      '      <header class="about-head">\n' +
+      "        " + labelHtml(index, a.eyebrow, a.emoji) +
+      '        <h2 class="display" id="' + esc(section.id) + '-title">' + esc(a.heading) + "</h2>\n" +
+      "      </header>\n" +
+      '      <div class="about-copy">\n' + paras(a.before) + "      </div>\n" +
+      (a.cardsLabel ? '      <p class="cards-label">' + esc(a.cardsLabel) + "</p>\n" : "") +
+      '      <ul class="pillar-cards">\n' + cards + "\n      </ul>\n" +
+      '      <div class="about-copy">\n' + paras(a.after) + "      </div>\n" +
+      (a.signoff ? '      <p class="signoff">' + esc(a.signoff) + "</p>\n" : "") +
+      (cfg.closing ? '      <p class="about-closing">' + esc(cfg.closing) + "</p>\n" : "") +
+      "    </div>\n  </section>";
+  },
+
+  portugal(section, index) {
+    const p = cfg.portugal;
+    const points = arr(p.points).map((pt, i) =>
+      '            <li><span>0' + (i + 1) + "</span><div><b>" + esc(pt.label) + "</b><p>" + esc(pt.text) + "</p></div></li>"
+    ).join("\n");
+    return '  <section class="portugal reveal" id="' + esc(section.id) + '" aria-labelledby="' + esc(section.id) + '-title">\n' +
+      '    <div class="portugal-layout">\n' +
+      '      <div class="portugal-photo">\n' +
+      "        " + imgTag(p.image, p.imageAlt, { width: p.width || 1400, height: p.height || 1750, sizes: "(min-width: 880px) 58vw, 100vw" }) + "\n" +
+      (p.location ? '        <p class="photo-caption">' + esc(p.location) + "</p>\n" : "") +
+      "      </div>\n" +
+      '      <div class="portugal-panel">\n        <div>\n' +
+      "          " + labelHtml(index, p.eyebrow) +
+      '          <h2 class="display" id="' + esc(section.id) + '-title">' + esc(p.heading) + "</h2>\n" +
+      (p.lede ? '          <p class="lede">' + esc(p.lede) + "</p>\n" : "") +
+      '          <div class="body">\n' + paras(p.paragraphs).replace(/^        /gm, "            ") + "          </div>\n" +
+      (points ? '          <ol class="points">\n' + points + "\n          </ol>\n" : "") +
+      (cfg.portfolio ? '          <a class="btn btn-ink" href="#' + esc(idFor("portfolio")) + '">' + esc(p.cta || "See it in the work") + ' <span aria-hidden="true">→</span></a>\n' : "") +
+      "        </div>\n      </div>\n    </div>\n  </section>";
+  },
+
+  portfolio(section, index) {
+    const p = cfg.portfolio;
+    const items = arr(p.items);
+    const filters = pillars.map((pl) =>
+      '        <button class="filter" type="button" data-filter="' + esc(pl.id) + '" aria-pressed="false">' + esc(pl.label) + "</button>"
+    ).join("\n");
+    const cards = items.map((item) => {
+      const wide = item.wide || item.layout === "wide";
+      const type = item.type === "video" ? "video" : "photo";
+      const full = safeUrl(type === "video" ? (item.src || item.image) : (item.src || item.image));
+      const thumb = item.image || item.src;
+      const w = item.width || (wide ? 1800 : 1200);
+      const h = item.height || (wide ? 1125 : 1500);
+      return '        <a class="card' + (wide ? " wide" : "") + '" href="' + esc(full || withVer(thumb)) + '" data-type="' + type + '" data-pillar="' + esc(item.pillar) + '" data-pillar-label="' + esc(pillarLabel(item.pillar)) + '" data-src="' + esc(full) + '" data-poster="' + esc(withVer(thumb)) + '" data-title="' + esc(item.title) + '" data-location="' + esc(item.location) + '" data-alt="' + esc(item.alt || item.title) + '" aria-haspopup="dialog">' +
+        '<span class="media">' + imgTag(thumb, "", { width: w, height: h, sizes: wide ? "(min-width: 880px) 66vw, 100vw" : "(min-width: 880px) 33vw, 100vw" }) + "</span>" +
+        '<span class="card-shade" aria-hidden="true"></span>' +
+        (type === "video" ? '<span class="play" aria-hidden="true">' + PLAY + "</span>" : "") +
+        '<span class="card-meta"><span class="card-kicker">' + esc(pillarLabel(item.pillar)) + (type === "video" ? " · Film" : "") + "</span>" +
+        '<span class="card-title">' + esc(item.title) + "</span>" +
+        (item.location ? '<span class="card-loc">' + esc(item.location) + "</span>" : "") +
+        "</span></a>";
+    }).join("\n");
+    const count = items.length === 1 ? "1 frame" : items.length + " frames";
+    return '  <section class="section portfolio" id="' + esc(section.id) + '" aria-labelledby="' + esc(section.id) + '-title">\n' +
+      '    <div class="wrap reveal">\n      <div>\n' +
+      "        " + labelHtml(index, p.eyebrow) +
+      '        <h2 class="display" id="' + esc(section.id) + '-title">' + esc(p.heading) + "</h2>\n" +
+      (p.intro ? '        <p class="lede">' + esc(p.intro) + "</p>\n" : "") +
+      "      </div>\n" +
+      '      <div class="filters" role="toolbar" aria-label="Filter the journal">\n' +
+      '        <button class="filter" type="button" data-filter="all" aria-pressed="true">All</button>\n' +
+      filters + "\n      </div>\n" +
+      '      <p class="count" data-count aria-live="polite">' + count + "</p>\n" +
+      '      <div class="gallery">\n' + cards + "\n      </div>\n" +
+      '      <p class="gallery-empty" hidden>Nothing in this chapter yet.</p>\n' +
+      "    </div>\n" +
+      '    <dialog class="lightbox" id="lightbox" aria-label="Frame">\n' +
+      '      <div class="lb-bar">\n        <button class="icon-btn" type="button" data-lb-close>Close</button>\n' +
+      '        <div class="lb-nav"><button class="icon-btn" type="button" data-lb-prev>Prev</button><button class="icon-btn" type="button" data-lb-next>Next</button></div>\n' +
+      "      </div>\n" +
+      '      <div class="lb-stage">\n        <img class="lb-img" alt="">\n        <video class="lb-video" controls playsinline hidden></video>\n' +
+      '        <p class="lb-error" hidden>This film could not be loaded. Replace its link in config.js.</p>\n' +
+      "      </div>\n" +
+      '      <div class="lb-caption"><div><p class="lb-title"></p><p class="lb-loc"></p></div></div>\n' +
+      "    </dialog>\n  </section>";
+  },
+
+  stories(section, index) {
+    const s = cfg.stories;
+    const cards = arr(s.items).map((story) => {
+      const href = story.hrefKey ? "#" + idFor(story.hrefKey) : (story.href ? safeUrl(story.href) : "");
+      const open = href ? '<a class="story" href="' + esc(href) + '">' : '<article class="story">';
+      const close = href ? "</a>" : "</article>";
+      return "        " + open +
+        imgTag(story.image, story.alt, { width: story.width || 1400, height: story.height || 1750, sizes: "(min-width: 880px) 50vw, 100vw" }) +
+        '<span class="story-shade" aria-hidden="true"></span><div class="story-body">' +
+        '<p class="card-kicker">' + esc(pillarLabel(story.pillar)) + (story.location ? " · " + esc(story.location) : "") + "</p>" +
+        "<h3>" + esc(story.title) + "</h3><p>" + esc(story.text) + "</p>" +
+        (href && story.more ? '<span class="story-more">' + esc(story.more) + "</span>" : "") +
+        "</div>" + close;
+    }).join("\n");
+    const upcoming = arr(s.upcoming).map((item) => {
+      const pillar = pillarById(item.pillar);
+      return '        <li><span class="upcoming-mark" aria-hidden="true">' + ((pillar && pillar.emoji) || "") + "</span><div>" +
+        '<p class="card-kicker">Coming soon' + (pillar ? " · " + esc(pillar.label) : "") + "</p>" +
+        "<h3>" + esc(item.title) + "</h3><p>" + esc(item.text) + "</p></div></li>";
+    }).join("\n");
+    return '  <section class="section stories reveal" id="' + esc(section.id) + '" aria-labelledby="' + esc(section.id) + '-title">\n' +
+      '    <div class="wrap">\n      <div>\n' +
+      "        " + labelHtml(index, s.eyebrow) +
+      '        <h2 class="display" id="' + esc(section.id) + '-title">' + esc(s.heading) + "</h2>\n" +
+      (s.intro ? '        <p class="lede">' + esc(s.intro) + "</p>\n" : "") +
+      "      </div>\n" +
+      '      <div class="story-grid">\n' + cards + "\n      </div>\n" +
+      (upcoming ? '      <div class="upcoming-block">\n        <h3 class="upcoming-label">' + esc(s.upcomingLabel || "Upcoming") + '</h3>\n        <ul class="upcoming">\n' + upcoming + "\n        </ul>\n      </div>\n" : "") +
+      "    </div>\n  </section>";
+  },
+
+  social(section, index) {
+    const s = cfg.social;
+    const links = socials.filter((x) => x.place === "social");
+    const rows = links.map((x) =>
+      '        <a class="social-link" href="' + esc(x.href) + '"' + linkAttrs(x) + ">" +
+      "<strong>" + esc(x.name) + "</strong><span>" + esc(x.label) + "<br><em>" +
+      esc(x.placeholder ? "Placeholder link" : x.verb) + "</em></span></a>"
+    ).join("\n");
+    return '  <section class="section social reveal" id="' + esc(section.id) + '" aria-labelledby="' + esc(section.id) + '-title">\n' +
+      '    <div class="wrap">\n      <div>\n' +
+      "        " + labelHtml(index, s.eyebrow) +
+      '        <h2 class="display" id="' + esc(section.id) + '-title">' + esc(s.heading) + "</h2>\n" +
+      (s.intro ? '        <p class="lede">' + esc(s.intro) + "</p>\n" : "") +
+      "      </div>\n" +
+      '      <div class="social-links">\n' + rows + "\n      </div>\n" +
+      "    </div>\n  </section>";
+  },
+
+  contact(section, index) {
+    const c = cfg.contact;
+    let mail = "";
+    if (emailSocial) {
+      const subject = encodeURIComponent(c.subject || "Collaboration — Beyond The Wild");
+      const href = emailSocial.href + (emailSocial.href.indexOf("?") === -1 ? "?subject=" + subject : "");
+      mail = '      <a class="email" href="' + esc(href) + '">' + esc(emailSocial.label) + "</a>\n" +
+        (emailSocial.placeholder && c.placeholderNote ? '      <p class="note">' + esc(c.placeholderNote) + "</p>\n" : "");
+    }
+    return '  <section class="section contact reveal" id="' + esc(section.id) + '" aria-labelledby="' + esc(section.id) + '-title">\n' +
+      '    <div class="wrap">\n' +
+      "      " + labelHtml(index, c.eyebrow) +
+      '      <h2 class="display" id="' + esc(section.id) + '-title">' + esc(c.heading) + "</h2>\n" +
+      (c.intro ? '      <p class="lede">' + esc(c.intro) + "</p>\n" : "") +
+      mail +
+      "    </div>\n  </section>";
+  },
+
+  footer(section) {
+    const f = cfg.footer || {};
+    const name = (cfg.creatorName && String(cfg.creatorName).trim()) || "";
+    const links = navItems.map(([id, label]) => '<a href="#' + esc(id) + '">' + esc(label) + "</a>").join("");
+    return '  <footer class="footer" id="' + esc(section.id) + '">\n' +
+      '    <p class="closing">' + esc(cfg.closing || "") + "</p>\n" +
+      (links ? '    <nav class="footer-nav" aria-label="Sections">' + links + "</nav>\n" : "") +
+      '    <div class="footer-row">\n' +
+      (name ? "      <span>" + esc(name) + "</span>\n" : "") +
+      (instagram ? '      <a href="' + esc(instagram.href) + '"' + linkAttrs(instagram) + ">" + esc(instagram.label) + "</a>\n" : "") +
+      '      <span>© <span id="year">' + String(new Date().getFullYear()) + "</span> " + esc(cfg.name) + "</span>\n" +
+      (f.note ? '      <p class="placeholder-note">' + esc(f.note) + "</p>\n" : "") +
+      "    </div>\n  </footer>";
+  },
+};
+
+function nextId(key) {
+  const list = arr(cfg.sections);
+  const i = list.findIndex((s) => s && s.key === key);
+  for (let n = i + 1; n < list.length; n++) {
+    const s = list[n];
+    if (s && s.key && s.key !== "footer" && cfg[s.key] && renderers[s.key]) return s.id;
+  }
+  return "";
+}
+
+const rendered = [];
 const navItems = [];
-const sections = [];
-const h = cfg.hero || {};
+const plan = [];
+let count = 0;
+arr(cfg.sections).forEach((section) => {
+  if (!section || !section.key) return;
+  if (!renderers[section.key]) { warn("Unknown section key: " + section.key + " (add a renderer in build.js)"); return; }
+  if (cfg[section.key] == null) return;
+  const numbered = section.key !== "hero" && section.key !== "footer";
+  const index = numbered ? String(++count).padStart(2, "0") : "";
+  if (section.nav) navItems.push([section.id, section.nav]);
+  plan.push({ section, index });
+});
+plan.forEach(({ section, index }) => rendered.push(renderers[section.key](section, index)));
 
-const coverHtml = cover(h);
-sections.push(
-  "  <section class=\"hero\" id=\"top\">\n    <div class=\"wrap hero-copy\">\n" +
-  (h.badge ? "      <p class=\"badge\">" + esc(h.badge) + "</p>\n" : "") +
-  "      <h1>" + lines(h.headline) + "</h1>\n" +
-  (h.intro ? "      <p class=\"lede\">" + esc(h.intro) + "</p>\n" : "") +
-  "      <div class=\"actions\">\n" +
-  (first ? "        <a class=\"btn btn-primary\" href=\"" + esc(first.href) + "\"" + linkAttrs(first) + ">" + svg(ICONS[first.network], 18, 2) + esc(first.verb + " " + first.label) + "</a>\n" : "") +
-  (cfg.about ? "        <a class=\"btn btn-ghost\" href=\"#about\">" + esc(h.secondaryLabel || "About me") + "</a>\n" : "") +
-  "      </div>\n    </div>\n" +
-  "    <div class=\"wrap\">\n      <div class=\"cover" + (coverHtml ? "" : " no-cover") + "\">\n" +
-  (coverHtml ? "        <div class=\"cover-art\">" + coverHtml + "</div>\n" : "") +
-  "        <figure class=\"polaroid\">\n          <div class=\"polaroid-frame\"><span class=\"tape\" aria-hidden=\"true\"></span>" + photo([132, 264, 396], "(max-width: 720px) 120px, 168px", "core-photo", 132, "eager") + "</div>\n" +
-  (h.caption ? "          <figcaption>" + esc(h.caption) + "</figcaption>\n" : "") +
-  "        </figure>\n" +
-  (arr(h.list).length ? "        <div class=\"ticket\">\n          " + (h.listTitle ? "<p class=\"ticket-label\">" + esc(h.listTitle) + "</p>\n          " : "") + "<ol class=\"piece-list\">\n" +
-    arr(h.list).map((it, i) => "            <li><span>" + num(i) + "</span><b>" + esc(it.title) + "</b>" + (it.note ? "<em>" + esc(it.note) + "</em>" : "<em></em>") + "</li>").join("\n") + "\n          </ol>\n        </div>\n" : "") +
-  "      </div>\n    </div>\n  </section>"
-);
+const navHtml = navItems.map(([id, label]) => '<a href="#' + esc(id) + '" data-nav>' + esc(label) + "</a>").join("\n      ");
+const menuHtml = navItems.map(([id, label]) => '<a href="#' + esc(id) + '">' + esc(label) + "</a>").join("\n      ");
 
-const head = (s, withIntro) =>
-  "      <div class=\"section-head\">\n        <span class=\"eyebrow\">" + esc(s.eyebrow) + "</span>\n        <h2>" + lines(s.heading) + "</h2>\n" +
-  (withIntro && s.intro ? "        <p class=\"prose\">" + esc(s.intro) + "</p>\n" : "") + "      </div>\n";
-const section = (id, body) => "  <section class=\"section reveal\" id=\"" + id + "\">\n    <div class=\"wrap\">\n" + body + "    </div>\n  </section>";
-
-if (cfg.about) {
-  const a = cfg.about;
-  navItems.push(["about", nav.about]);
-  sections.push(section("about",
-    head(a, false) + "      <div class=\"about-body\">\n" +
-    arr(a.paragraphs).map((p, i) => "        <p class=\"prose" + (i === 0 ? " lead-para" : "") + "\">" + esc(p) + "</p>").join("\n") + "\n" +
-    (a.quote ? "        <blockquote class=\"quote\">\n          <footer>" + esc(a.quote.label) + "</footer>\n          <p>" + esc(a.quote.text) + "</p>\n        </blockquote>\n" : "") +
-    "      </div>\n"));
-}
-if (cfg.places) {
-  const pl = cfg.places, items = arr(pl.items), n = items.length;
-  const cols = n <= 3 ? Math.max(n, 1) : n <= 5 ? n : n === 6 ? 3 : 4;
-  navItems.push(["places", nav.places]);
-  sections.push(section("places",
-    head(pl, true) + "      <div class=\"places-grid\" style=\"--cols:" + cols + "\">\n" +
-    items.map((it, i) => "        <article class=\"place pv" + (i % 5) + "\"><div class=\"place-art" + (it.image ? " has-img" : "") + "\">" +
-      (it.image ? "<img src=\"" + esc(it.image) + "\" alt=\"" + esc(it.alt || it.name) + "\" width=\"600\" height=\"750\" loading=\"lazy\" decoding=\"async\">" : "") +
-      "</div><div class=\"place-body\">" + (it.year ? "<span class=\"place-year\">" + esc(it.year) + "</span>" : "") +
-      "<h3>" + esc(it.name) + "</h3>" + (it.note ? "<p>" + esc(it.note) + "</p>" : "") + "</div></article>").join("\n") + "\n      </div>\n"));
-}
-if (cfg.focus) {
-  const f = cfg.focus, hb = f.hobby;
-  // Card layout on a 6-column grid: rows of 3; a short last row is stretched (2 cards) or the last 4 cards become 2 + 2.
-  const n = arr(f.cards).length, spans = [];
-  for (let i = 0; i < n; i++) spans.push("");
-  const rest = n % 3;
-  if (rest === 2) { spans[n - 1] = spans[n - 2] = " s3"; }
-  else if (rest === 1 && n === 1) spans[0] = " s6";
-  else if (rest === 1) { for (let i = n - 4; i < n; i++) spans[i] = " s3"; }
-  navItems.push(["focus", nav.focus]);
-  sections.push(section("focus",
-    head(f, true) + "      <div class=\"focus-grid\">\n" +
-    arr(f.cards).map((c, i) => "        <article class=\"card" + spans[i] + "\"><span class=\"num\">" + num(i) + "</span><h3>" + esc(c.title) + "</h3><p>" + esc(c.text) + "</p></article>").join("\n") + "\n      </div>\n" +
-    (hb ? "      <p class=\"hobby\"><span class=\"stamp\" aria-hidden=\"true\">" + svg(HOBBY_ICONS[hb.icon] || HOBBY_ICONS.compass, 26, 1.5) + "</span><span class=\"hobby-text\"><span class=\"hobby-label\">" + esc(hb.label || "Off the clock") + "</span><span>" + (hb.prefix ? esc(hb.prefix) + ": " : "") + "<b>" + esc(hb.text) + "</b></span></span></p>\n" : "")));
-}
-if (cfg.values) {
-  const v = cfg.values;
-  navItems.push(["values", nav.values]);
-  sections.push(section("values",
-    head(v, false) + "      <div class=\"levels\">\n" +
-    arr(v.items).map((it, i) => "        <div class=\"level\"><b>" + num(i) + "</b><div><b>" + esc(it.title) + "</b><p>" + esc(it.text) + "</p></div></div>").join("\n") + "\n      </div>\n"));
-}
-if (cfg.philosophy) {
-  const p = cfg.philosophy;
-  navItems.push(["philosophy", nav.philosophy]);
-  sections.push("  <section class=\"section close philosophy reveal\" id=\"philosophy\">\n    <div class=\"wrap\">\n      <span class=\"eyebrow\">" + esc(p.eyebrow) + "</span>\n      <h2 class=\"statement-big\">\n" +
-    arr(p.lines).map((l) => "        <span>" + esc(l) + "</span>").join("\n") + "\n      </h2>\n    </div>\n  </section>");
-}
-if (cfg.contact && socials.length) {
-  const c = cfg.contact;
-  navItems.push(["contact", nav.contact]);
-  const card = (s) => "      <a class=\"ig-card\" href=\"" + esc(s.href) + "\"" + linkAttrs(s) + ">\n        <span class=\"ig-mark\" aria-hidden=\"true\">" + svg(ICONS[s.network], 22, 1.8) + "</span>\n        <span class=\"ig-copy\"><strong>" + esc(s.label) + "</strong><span>" + esc(s.name) + "</span></span>\n        <span class=\"ig-go\">" + esc(s.verb) + "</span>\n      </a>\n";
-  sections.push(section("contact", head(c, true) +
-    "      <div class=\"contact-cards\">\n" + socials.map(card).join("") + "      </div>\n"));
-}
-
-// ── head / meta ────────────────────────────────────────────────────────────
 const seo = cfg.seo || {};
-const title = seo.title || cfg.name;
+const creator = String(cfg.creatorName || "").trim();
+const brand = cfg.name || "Beyond The Wild";
+const title = creator ? creator + " — " + brand : (seo.title || brand);
 const description = seo.description || "";
-const ogImgFile = exists("assets/img/avatar-og.jpg") ? "assets/img/avatar-og.jpg" : cfg.photo;
-const ogImgUrl = url ? url + ogImgFile + "?v=" + fileVer(ogImgFile) : "";
-const ogIsSvg = /\.svg$/i.test(ogImgFile);
+const ogFile = exists("assets/img/og.jpg") ? "assets/img/og.jpg" : (cfg.hero && exists(cfg.hero.image) ? cfg.hero.image : "");
+const ogImgUrl = ogFile && url ? url + ogFile + "?v=" + fileVer(ogFile) : (ogFile && !url ? "" : "");
+const ogIsSvg = /\.svg$/i.test(ogFile);
+const ogW = ogFile === "assets/img/og.jpg" ? "1200" : "2400";
+const ogH = ogFile === "assets/img/og.jpg" ? "630" : "1600";
+const publicSocials = socials.filter((s) => s.ext && !s.placeholder);
 const jsonld = JSON.stringify(Object.assign(
-  { "@context": "https://schema.org", "@type": "Person", name: cfg.name },
+  { "@context": "https://schema.org", "@type": "WebSite", name: brand },
   description ? { description } : {},
   url ? { url } : {},
-  ogImgUrl && !ogIsSvg ? { image: ogImgUrl } : {},
-  socials.some((s) => s.ext) ? { sameAs: socials.filter((s) => s.ext).map((s) => s.href) } : {}
+  creator ? { author: { "@type": "Person", name: creator } } : { publisher: { "@type": "Organization", name: brand } },
+  publicSocials.length ? { sameAs: publicSocials.map((s) => s.href) } : {}
 )).replace(/</g, "\\u003c");
-const icons = exists("assets/img/favicon-64.png")
-  ? ["<link rel=\"icon\" type=\"image/png\" sizes=\"64x64\" href=\"assets/img/favicon-64.png?v=" + imgVer + "\">",
-     "<link rel=\"icon\" type=\"image/png\" sizes=\"32x32\" href=\"assets/img/favicon-32.png?v=" + imgVer + "\">",
-     "<link rel=\"apple-touch-icon\" href=\"assets/img/apple-touch-icon.png?v=" + imgVer + "\">"].join("\n") + "\n"
-  : "<link rel=\"icon\" href=\"" + q(cfg.photo) + "\">\n";
 
+const imgVer = fileVer(exists("assets/img/favicon-64.png") ? "assets/img/favicon-64.png" : cfg.photo);
+const icons = [
+  exists("assets/mark.svg") ? '<link rel="icon" href="assets/mark.svg" type="image/svg+xml">' : "",
+  exists("assets/img/favicon-64.png") ? '<link rel="icon" type="image/png" sizes="64x64" href="assets/img/favicon-64.png?v=' + imgVer + '">' : "",
+  exists("assets/img/favicon-32.png") ? '<link rel="icon" type="image/png" sizes="32x32" href="assets/img/favicon-32.png?v=' + imgVer + '">' : "",
+  exists("assets/img/apple-touch-icon.png") ? '<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png?v=' + imgVer + '">' : "",
+].filter(Boolean).join("\n") + "\n";
+
+const ogImage = ogImgUrl && !ogIsSvg
+  ? '<meta property="og:image" content="' + esc(ogImgUrl) + '">\n' +
+    '<meta property="og:image:width" content="' + ogW + '">\n' +
+    '<meta property="og:image:height" content="' + ogH + '">\n' +
+    '<meta property="og:image:alt" content="' + esc(seo.imageAlt || brand) + '">\n' +
+    '<meta name="twitter:card" content="summary_large_image">\n' +
+    '<meta name="twitter:image" content="' + esc(ogImgUrl) + '">\n' +
+    '<meta name="twitter:image:alt" content="' + esc(seo.imageAlt || brand) + '">\n'
+  : '<meta name="twitter:card" content="summary">\n';
+
+const home = arr(cfg.sections).find((s) => s && s.key === "hero");
 const vars = {
-  lang: esc(cfg.lang || "en"), title: esc(title), description: esc(description), name: esc(cfg.name),
-  canonical: url ? "<link rel=\"canonical\" href=\"" + esc(url) + "\">\n" : "",
-  ogUrl: url ? "<meta property=\"og:url\" content=\"" + esc(url) + "\">\n" : "",
-  ogImage: ogImgUrl && !ogIsSvg
-    ? "<meta property=\"og:image\" content=\"" + esc(ogImgUrl) + "\">\n<meta property=\"og:image:width\" content=\"600\">\n<meta property=\"og:image:height\" content=\"600\">\n<meta property=\"og:image:alt\" content=\"" + esc(cfg.name) + "\">\n<meta name=\"twitter:image\" content=\"" + esc(ogImgUrl) + "\">\n"
-    : "",
-  jsonld, icons,
-  cssVer: fileVer("styles.min.css"), jsVer: fileVer("script.min.js"),
-  accent, onAccent, accentInk,
-  topAvatar: photo([38, 76, 114], "(max-width: 767px) 36px, 38px", "avatar", 38, "eager"),
-  footAvatar: photo([38, 76, 114], "38px", "avatar", 38, false),
-  nav: navItems.map(([id, label]) => "<a href=\"#" + id + "\">" + esc(label) + "</a>").join("\n      "),
-  topCta: first ? "<a class=\"btn btn-primary top-cta\" href=\"" + esc(first.href) + "\"" + linkAttrs(first) + ">" + esc(first.name) + "</a>" : "",
-  main: sections.join("\n\n"),
-  footerSlogan: esc((cfg.footer && cfg.footer.slogan) || ""),
-  footNav: navItems.map(([id, label]) => "<li><a href=\"#" + id + "\">" + esc(label) + "</a></li>").join("\n        "),
-  footSocials: socials.length
-    ? "<div>\n      <p class=\"footer-label\">Follow</p>\n      <ul class=\"footer-links\">\n        " +
-      socials.map((s) => "<li><a href=\"" + esc(s.href) + "\"" + linkAttrs(s) + ">" + esc(s.label === s.name ? s.name : s.name + " " + s.label) + "</a></li>").join("\n        ") + "\n      </ul>\n    </div>"
-    : "",
-  year: String(new Date().getFullYear()),
+  lang: esc(cfg.lang || "en"),
+  title: esc(title),
+  description: esc(description),
+  name: esc(creator || brand),
+  canonical: url ? '<link rel="canonical" href="' + esc(url) + '">\n' : "",
+  ogUrl: url ? '<meta property="og:url" content="' + esc(url) + '">\n' : "",
+  ogImage,
+  jsonld,
+  icons,
+  themeColor: PAGE_BG,
+  cssVer: fileVer("styles.min.css"),
+  jsVer: fileVer("script.min.js"),
+  accent, onAccent, accentInk, accentDeep,
+  wordmark: esc(cfg.wordmark || brand),
+  homeId: esc(home && home.id ? home.id : "top"),
+  nav: navHtml,
+  menuNav: menuHtml,
+  menuNote: esc(cfg.menuNote || ""),
+  main: rendered.join("\n\n"),
 };
 
 let html = fs.readFileSync(path.join(root, "template.html"), "utf8");
@@ -275,6 +458,6 @@ if (left) warn("Unresolved placeholders in template.html: " + left.join(", "));
 fs.writeFileSync(path.join(root, "index.html"), html);
 fs.writeFileSync(path.join(root, "robots.txt"), "User-agent: *\nAllow: /\n" + (url ? "\nSitemap: " + url + "sitemap.xml\n" : ""));
 if (url) {
-  fs.writeFileSync(path.join(root, "sitemap.xml"), "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <url><loc>" + esc(url) + "</loc></url>\n</urlset>\n");
+  fs.writeFileSync(path.join(root, "sitemap.xml"), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>' + esc(url) + "</loc></url>\n</urlset>\n");
 } else if (exists("sitemap.xml")) fs.unlinkSync(path.join(root, "sitemap.xml"));
-console.log("✔ index.html built for " + cfg.name + (url ? " → " + url : ""));
+console.log("✔ index.html built for " + brand + (creator ? " (" + creator + ")" : "") + (url ? " → " + url : ""));
