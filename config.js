@@ -161,7 +161,7 @@ module.exports = {
   portfolio: {
     eyebrow: "The work",
     heading: "Four ways of looking.",
-    intro: "Travel and exploration. Animals and nature, including the quiet work of care. Personal and professional growth. Lifestyle and the experiences that stay. Filter the journal, then open a frame.",
+    intro: "Filter the journal, then open a frame.",
     // Add a frame by copying an object.
     //   pillar: "travel" | "nature" | "growth" | "lifestyle"
     //   type:   "photo" | "video"
@@ -370,7 +370,7 @@ module.exports = {
   stories: {
     eyebrow: "Featured stories",
     heading: "Moments worth staying with.",
-    intro: "Longer notes from the road, the natural world, and the life I am building in Portugal.",
+    intro: "Notes from the road, and from this year in Portugal.",
     // hrefKey points at a section key in `sections` (the hash follows if you rename the id).
     items: [
       {
@@ -422,13 +422,13 @@ module.exports = {
   social: {
     eyebrow: "Follow the journey",
     heading: "Come further out.",
-    intro: "New frames, short films, and notes from Portugal and beyond. The journey lives at @beyondthewild.journey.",
+    intro: "Frames and notes from Portugal and beyond.",
   },
 
   contact: {
     eyebrow: "Collaborations",
     heading: "Let’s make something that feels like the wild.",
-    intro: "Brand work, press, and journeys worth taking together. Write with the idea — and the place it belongs.",
+    intro: "Brand work, press, and journeys worth taking together.",
     subject: "Collaboration — Beyond The Wild",
     placeholderNote: "Placeholder inbox — replace it with the real address before launch.",
   },

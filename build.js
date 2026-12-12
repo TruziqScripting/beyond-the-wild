@@ -197,17 +197,24 @@ const renderers = {
       '<span class="pillar-text">' + esc(p.text) + "</span></span></a></li>"
     ).join("\n");
     return '  <section class="section about reveal" id="' + esc(section.id) + '" aria-labelledby="' + esc(section.id) + '-title">\n' +
-      '    <div class="wrap">\n' +
-      '      <header class="about-head">\n' +
-      "        " + labelHtml(index, a.eyebrow, a.emoji) +
-      '        <h2 class="display" id="' + esc(section.id) + '-title">' + esc(a.heading) + "</h2>\n" +
-      "      </header>\n" +
-      '      <div class="about-copy">\n' + paras(a.before) + "      </div>\n" +
-      (a.cardsLabel ? '      <p class="cards-label">' + esc(a.cardsLabel) + "</p>\n" : "") +
-      '      <ul class="pillar-cards">\n' + cards + "\n      </ul>\n" +
-      '      <div class="about-copy">\n' + paras(a.after) + "      </div>\n" +
-      (a.signoff ? '      <p class="signoff">' + esc(a.signoff) + "</p>\n" : "") +
-      (cfg.closing ? '      <p class="about-closing">' + esc(cfg.closing) + "</p>\n" : "") +
+      '    <div class="wrap about-layout">\n' +
+      '      <div class="about-lead">\n' +
+      '        <header class="about-head">\n' +
+      "          " + labelHtml(index, a.eyebrow, a.emoji) +
+      '          <h2 class="display" id="' + esc(section.id) + '-title">' + esc(a.heading) + "</h2>\n" +
+      "        </header>\n" +
+      '        <div class="about-copy">\n' + paras(a.before) + "        </div>\n" +
+      "      </div>\n" +
+      '      <div class="about-side">\n' +
+      (a.cardsLabel ? '        <p class="cards-label">' + esc(a.cardsLabel) + "</p>\n" : "") +
+      '        <ul class="pillar-cards">\n' + cards + "\n        </ul>\n" +
+      "      </div>\n" +
+      '      <div class="about-rest">\n' +
+      '        <div class="about-copy">\n' + paras(a.after) +
+      (a.signoff ? '          <p class="signoff">' + esc(a.signoff) + "</p>\n" : "") +
+      (cfg.closing ? '          <p class="about-closing">' + esc(cfg.closing) + "</p>\n" : "") +
+      "        </div>\n" +
+      "      </div>\n" +
       "    </div>\n  </section>";
   },
 
@@ -357,8 +364,9 @@ const renderers = {
       (name ? "      <span>" + esc(name) + "</span>\n" : "") +
       (instagram ? '      <a href="' + esc(instagram.href) + '"' + linkAttrs(instagram) + ">" + esc(instagram.label) + "</a>\n" : "") +
       '      <span>© <span id="year">' + String(new Date().getFullYear()) + "</span> " + esc(cfg.name) + "</span>\n" +
-      (f.note ? '      <p class="placeholder-note">' + esc(f.note) + "</p>\n" : "") +
-      "    </div>\n  </footer>";
+      "    </div>\n" +
+      (f.note ? '    <p class="placeholder-note">' + esc(f.note) + "</p>\n" : "") +
+      "  </footer>";
   },
 };
 
