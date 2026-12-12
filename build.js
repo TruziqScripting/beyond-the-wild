@@ -98,9 +98,10 @@ function imgTag(src, alt, o) {
   if (!src) return "";
   if (!/^https?:\/\//i.test(src) && !exists(src)) warn("image not found: " + src);
   const attrs = [
+    o.className ? 'class="' + o.className + '"' : "",
     'src="' + esc(withVer(src)) + '"',
     'alt="' + esc(alt || "") + '"',
-  ];
+  ].filter(Boolean);
   if (o.width) attrs.push('width="' + o.width + '"');
   if (o.height) attrs.push('height="' + o.height + '"');
   if (o.sizes) attrs.push('sizes="' + o.sizes + '"');
@@ -157,7 +158,14 @@ function linkAttrs(s) {
   return ' target="_blank" rel="' + rel + '"';
 }
 const instagram = socials.find((s) => s.network === "instagram");
-const emailSocial = socials.find((s) => s.place === "contact" || s.network === "email");
+const IG_ICON = "<svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"4\"/><circle cx=\"17.5\" cy=\"6.5\" r=\"1\" fill=\"currentColor\" stroke=\"none\"/></svg>";
+function igCard(verb) {
+  if (!instagram) return "";
+  return '<a class="ig-link" href="' + esc(instagram.href) + '"' + linkAttrs(instagram) + '>' +
+    '<span class="ig-icon" aria-hidden="true">' + IG_ICON + "</span>" +
+    '<span class="ig-handle">' + esc(instagram.label) + "</span>" +
+    '<span class="ig-go">' + esc(verb) + ' <span aria-hidden="true">→</span></span></a>';
+}
 
 function paras(list, cls) {
   return arr(list).map((p) => '        <p' + (cls ? ' class="' + cls + '"' : "") + ">" + esc(p) + "</p>").join("\n") + "\n";
@@ -166,7 +174,7 @@ function paras(list, cls) {
 const renderers = {
   hero(section) {
     const h = cfg.hero;
-    const work = idFor("portfolio");
+    const work = idFor("journal");
     const next = nextId("hero");
     const video = safeUrl(h.video);
     return '  <section class="hero" id="' + esc(section.id) + '" aria-label="Introduction">\n' +
@@ -180,7 +188,7 @@ const renderers = {
       "      <h1>\n        <span>" + esc(h.titleLead) + '</span>\n        <span class="mid">' + esc(h.titleMid) + "</span>\n        <span>" + esc(h.titleEnd) + "</span>\n      </h1>\n" +
       (h.tagline ? '      <p class="tagline">' + esc(h.tagline) + "</p>\n" : "") +
       (h.support ? '      <p class="support">' + esc(h.support) + "</p>\n" : "") +
-      (cfg.portfolio ? '      <a class="btn" href="#' + esc(work) + '">' + esc(h.cta || "View the work") + ' <span aria-hidden="true">→</span></a>\n' : "") +
+      (cfg.journal ? '      <a class="btn" href="#' + esc(work) + '">' + esc(h.cta || "Read the journal") + ' <span aria-hidden="true">→</span></a>\n' : "") +
       "    </div>\n" +
       '    <div class="hero-bottom">\n' +
       (h.meta ? '      <p class="hero-meta">' + esc(h.meta) + "</p>\n" : "") +
@@ -191,7 +199,7 @@ const renderers = {
   about(section, index) {
     const a = cfg.about;
     const cards = pillars.map((p) =>
-      '        <li><a class="pillar-card" href="#' + esc(idFor("portfolio")) + '" data-pillar-link="' + esc(p.id) + '">' +
+      '        <li><a class="pillar-card" href="#' + esc(idFor("journal")) + '" data-pillar-link="' + esc(p.id) + '">' +
       '<span class="pillar-emoji" aria-hidden="true">' + (p.emoji || "") + "</span>" +
       "<span><span class=\"pillar-title\">" + esc(p.label) + "</span>" +
       '<span class="pillar-text">' + esc(p.text) + "</span></span></a></li>"
@@ -235,121 +243,73 @@ const renderers = {
       (p.lede ? '          <p class="lede">' + esc(p.lede) + "</p>\n" : "") +
       '          <div class="body">\n' + paras(p.paragraphs).replace(/^        /gm, "            ") + "          </div>\n" +
       (points ? '          <ol class="points">\n' + points + "\n          </ol>\n" : "") +
-      (cfg.portfolio ? '          <a class="btn btn-ink" href="#' + esc(idFor("portfolio")) + '">' + esc(p.cta || "See it in the work") + ' <span aria-hidden="true">→</span></a>\n' : "") +
+      (cfg.journal ? '          <a class="btn btn-ink" href="#' + esc(idFor("journal")) + '">' + esc(p.cta || "Read the journal") + ' <span aria-hidden="true">→</span></a>\n' : "") +
       "        </div>\n      </div>\n    </div>\n  </section>";
   },
 
-  portfolio(section, index) {
-    const p = cfg.portfolio;
-    const items = arr(p.items);
+  journal(section, index) {
+    const j = cfg.journal;
+    const posts = arr(j.posts);
+    const preview = j.preview || 6;
     const filters = pillars.map((pl) =>
-      '        <button class="filter" type="button" data-filter="' + esc(pl.id) + '" aria-pressed="false">' + esc(pl.label) + "</button>"
+      '          <button class="filter" type="button" data-filter="' + esc(pl.id) + '" aria-pressed="false">' + esc(pl.label) + "</button>"
     ).join("\n");
-    const cards = items.map((item) => {
-      const wide = item.wide || item.layout === "wide";
-      const type = item.type === "video" ? "video" : "photo";
-      const full = safeUrl(type === "video" ? (item.src || item.image) : (item.src || item.image));
-      const thumb = item.image || item.src;
-      const w = item.width || (wide ? 1800 : 1200);
-      const h = item.height || (wide ? 1125 : 1500);
-      return '        <a class="card' + (wide ? " wide" : "") + '" href="' + esc(full || withVer(thumb)) + '" data-type="' + type + '" data-pillar="' + esc(item.pillar) + '" data-pillar-label="' + esc(pillarLabel(item.pillar)) + '" data-src="' + esc(full) + '" data-poster="' + esc(withVer(thumb)) + '" data-title="' + esc(item.title) + '" data-location="' + esc(item.location) + '" data-alt="' + esc(item.alt || item.title) + '" aria-haspopup="dialog">' +
-        '<span class="media">' + imgTag(thumb, "", { width: w, height: h, sizes: wide ? "(min-width: 880px) 66vw, 100vw" : "(min-width: 880px) 33vw, 100vw" }) + "</span>" +
-        '<span class="card-shade" aria-hidden="true"></span>' +
-        (type === "video" ? '<span class="play" aria-hidden="true">' + PLAY + "</span>" : "") +
-        '<span class="card-meta"><span class="card-kicker">' + esc(pillarLabel(item.pillar)) + (type === "video" ? " · Film" : "") + "</span>" +
-        '<span class="card-title">' + esc(item.title) + "</span>" +
-        (item.location ? '<span class="card-loc">' + esc(item.location) + "</span>" : "") +
-        "</span></a>";
-    }).join("\n");
-    const count = items.length === 1 ? "1 frame" : items.length + " frames";
-    return '  <section class="section portfolio" id="' + esc(section.id) + '" aria-labelledby="' + esc(section.id) + '-title">\n' +
-      '    <div class="wrap reveal">\n      <div>\n' +
-      "        " + labelHtml(index, p.eyebrow) +
-      '        <h2 class="display" id="' + esc(section.id) + '-title">' + esc(p.heading) + "</h2>\n" +
-      (p.intro ? '        <p class="lede">' + esc(p.intro) + "</p>\n" : "") +
-      "      </div>\n" +
-      '      <div class="filters" role="toolbar" aria-label="Filter the journal">\n' +
-      '        <button class="filter" type="button" data-filter="all" aria-pressed="true">All</button>\n' +
-      filters + "\n      </div>\n" +
-      '      <p class="count" data-count aria-live="polite">' + count + "</p>\n" +
-      '      <div class="gallery">\n' + cards + "\n      </div>\n" +
-      '      <p class="gallery-empty" hidden>Nothing in this chapter yet.</p>\n' +
-      "    </div>\n" +
-      '    <dialog class="lightbox" id="lightbox" aria-label="Frame">\n' +
-      '      <div class="lb-bar">\n        <button class="icon-btn" type="button" data-lb-close>Close</button>\n' +
-      '        <div class="lb-nav"><button class="icon-btn" type="button" data-lb-prev>Prev</button><button class="icon-btn" type="button" data-lb-next>Next</button></div>\n' +
-      "      </div>\n" +
-      '      <div class="lb-stage">\n        <img class="lb-img" alt="">\n        <video class="lb-video" controls playsinline hidden></video>\n' +
-      '        <p class="lb-error" hidden>This film could not be loaded. Replace its link in config.js.</p>\n' +
-      "      </div>\n" +
-      '      <div class="lb-caption"><div><p class="lb-title"></p><p class="lb-loc"></p></div></div>\n' +
-      "    </dialog>\n  </section>";
-  },
-
-  stories(section, index) {
-    const s = cfg.stories;
-    const cards = arr(s.items).map((story) => {
-      const href = story.hrefKey ? "#" + idFor(story.hrefKey) : (story.href ? safeUrl(story.href) : "");
-      const open = href ? '<a class="story" href="' + esc(href) + '">' : '<article class="story">';
+    const statusWord = { upcoming: "Upcoming", placeholder: "Placeholder" };
+    const cards = posts.map((post, i) => {
+      const href = post.hrefKey ? "#" + idFor(post.hrefKey) : (post.href ? safeUrl(post.href) : "");
+      const status = statusWord[post.status] || "";
+      const kicker = (status ? status + " · " : "") + pillarLabel(post.pillar);
+      const meta = [post.date, post.minutes ? post.minutes + " min read" : ""].filter(Boolean).join(" · ");
+      const thumb = imgTag(post.image, post.alt || post.title, { width: 320, height: 200, className: "journal-thumb" });
+      const body = '<div class="journal-body"><p class="journal-kicker">' + esc(kicker) + "</p><h3>" + esc(post.title) + "</h3>" +
+        (post.excerpt ? '<p class="journal-excerpt">' + esc(post.excerpt) + "</p>" : "") +
+        (meta ? '<p class="journal-meta">' + esc(meta) + "</p>" : "") + "</div>";
+      const cls = "journal-post" + (i >= preview ? " is-extra" : "");
+      const open = href
+        ? '<a class="' + cls + '" href="' + esc(href) + '" data-pillar="' + esc(post.pillar) + '">'
+        : '<article class="' + cls + '" data-pillar="' + esc(post.pillar) + '">';
       const close = href ? "</a>" : "</article>";
-      return "        " + open +
-        imgTag(story.image, story.alt, { width: story.width || 1400, height: story.height || 1750, sizes: "(min-width: 880px) 50vw, 100vw" }) +
-        '<span class="story-shade" aria-hidden="true"></span><div class="story-body">' +
-        '<p class="card-kicker">' + esc(pillarLabel(story.pillar)) + (story.location ? " · " + esc(story.location) : "") + "</p>" +
-        "<h3>" + esc(story.title) + "</h3><p>" + esc(story.text) + "</p>" +
-        (href && story.more ? '<span class="story-more">' + esc(story.more) + "</span>" : "") +
-        "</div>" + close;
+      return "        " + open + thumb + body + close;
     }).join("\n");
-    const upcoming = arr(s.upcoming).map((item) => {
-      const pillar = pillarById(item.pillar);
-      return '        <li><span class="upcoming-mark" aria-hidden="true">' + ((pillar && pillar.emoji) || "") + "</span><div>" +
-        '<p class="card-kicker">Coming soon' + (pillar ? " · " + esc(pillar.label) : "") + "</p>" +
-        "<h3>" + esc(item.title) + "</h3><p>" + esc(item.text) + "</p></div></li>";
-    }).join("\n");
-    return '  <section class="section stories reveal" id="' + esc(section.id) + '" aria-labelledby="' + esc(section.id) + '-title">\n' +
-      '    <div class="wrap">\n      <div>\n' +
-      "        " + labelHtml(index, s.eyebrow) +
-      '        <h2 class="display" id="' + esc(section.id) + '-title">' + esc(s.heading) + "</h2>\n" +
-      (s.intro ? '        <p class="lede">' + esc(s.intro) + "</p>\n" : "") +
-      "      </div>\n" +
-      '      <div class="story-grid">\n' + cards + "\n      </div>\n" +
-      (upcoming ? '      <div class="upcoming-block">\n        <h3 class="upcoming-label">' + esc(s.upcomingLabel || "Upcoming") + '</h3>\n        <ul class="upcoming">\n' + upcoming + "\n        </ul>\n      </div>\n" : "") +
+    const count = posts.length === 1 ? "1 note" : posts.length + " notes";
+    const more = posts.length > preview
+      ? '      <button class="btn journal-more" type="button" data-journal-more hidden>' + esc(j.moreLabel || "More stories") + "</button>\n"
+      : "";
+    return '  <section class="section journal reveal" id="' + esc(section.id) + '" aria-labelledby="' + esc(section.id) + '-title">\n' +
+      '    <div class="wrap">\n' +
+      "      " + labelHtml(index, j.eyebrow) +
+      '      <h2 class="display" id="' + esc(section.id) + '-title">' + esc(j.heading) + "</h2>\n" +
+      (j.intro ? '      <p class="lede">' + esc(j.intro) + "</p>\n" : "") +
+      '      <div class="filters-fade">\n' +
+      '        <div class="filters" role="toolbar" aria-label="Filter the journal">\n' +
+      '          <button class="filter" type="button" data-filter="all" aria-pressed="true">All</button>\n' +
+      filters + "\n        </div>\n      </div>\n" +
+      '      <p class="count" data-count aria-live="polite">' + count + "</p>\n" +
+      '      <div class="journal-list" data-preview="' + preview + '">\n' + cards + "\n      </div>\n" +
+      '      <p class="journal-empty" hidden>Nothing in this chapter yet.</p>\n' +
+      more +
       "    </div>\n  </section>";
   },
 
   social(section, index) {
     const s = cfg.social;
-    const links = socials.filter((x) => x.place === "social");
-    const rows = links.map((x) =>
-      '        <a class="social-link" href="' + esc(x.href) + '"' + linkAttrs(x) + ">" +
-      "<strong>" + esc(x.name) + "</strong><span>" + esc(x.label) + "<br><em>" +
-      esc(x.placeholder ? "Placeholder link" : x.verb) + "</em></span></a>"
-    ).join("\n");
     return '  <section class="section social reveal" id="' + esc(section.id) + '" aria-labelledby="' + esc(section.id) + '-title">\n' +
-      '    <div class="wrap">\n      <div>\n' +
-      "        " + labelHtml(index, s.eyebrow) +
-      '        <h2 class="display" id="' + esc(section.id) + '-title">' + esc(s.heading) + "</h2>\n" +
-      (s.intro ? '        <p class="lede">' + esc(s.intro) + "</p>\n" : "") +
-      "      </div>\n" +
-      '      <div class="social-links">\n' + rows + "\n      </div>\n" +
+      '    <div class="wrap">\n' +
+      "      " + labelHtml(index, s.eyebrow) +
+      '      <h2 class="display" id="' + esc(section.id) + '-title">' + esc(s.heading) + "</h2>\n" +
+      (s.intro ? '      <p class="lede">' + esc(s.intro) + "</p>\n" : "") +
+      "      " + igCard((instagram && instagram.verb) || "Follow the journey") + "\n" +
       "    </div>\n  </section>";
   },
 
   contact(section, index) {
     const c = cfg.contact;
-    let mail = "";
-    if (emailSocial) {
-      const subject = encodeURIComponent(c.subject || "Collaboration — Beyond The Wild");
-      const href = emailSocial.href + (emailSocial.href.indexOf("?") === -1 ? "?subject=" + subject : "");
-      mail = '      <a class="email" href="' + esc(href) + '">' + esc(emailSocial.label) + "</a>\n" +
-        (emailSocial.placeholder && c.placeholderNote ? '      <p class="note">' + esc(c.placeholderNote) + "</p>\n" : "");
-    }
     return '  <section class="section contact reveal" id="' + esc(section.id) + '" aria-labelledby="' + esc(section.id) + '-title">\n' +
       '    <div class="wrap">\n' +
       "      " + labelHtml(index, c.eyebrow) +
       '      <h2 class="display" id="' + esc(section.id) + '-title">' + esc(c.heading) + "</h2>\n" +
       (c.intro ? '      <p class="lede">' + esc(c.intro) + "</p>\n" : "") +
-      mail +
+      "      " + igCard(c.action || "DM for collabs") + "\n" +
       "    </div>\n  </section>";
   },
 
