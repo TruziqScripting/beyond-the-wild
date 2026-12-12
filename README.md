@@ -17,7 +17,7 @@ Open [`config.js`](config.js). That file holds the words, the section order, the
 | Section order or menu labels | `sections`. Move a line to reorder. Delete a line to hide a section. The menu follows the list. |
 | About copy | `about`. The wording is fixed for now; the four cards are the `pillars` list. |
 | Pillars and journal filters | `pillars`. The same four drive the About cards and the journal filters. |
-| Journal posts | `journal.posts`. Photos for the hero and Portugal are `hero.image` and `portugal.image`. |
+| Journal posts | `journal.posts`. The hero photo is `hero.image`. The Portugal chapter is the journal intro and the Lisbon notes, not a separate section. |
 | Instagram | `socials`, and the wording in `social`. One card covers follow and collaborations. |
 | Footer line | `closing`. The About section ends on the same line. |
 | Creator name | `creatorName`. Leave it empty until the name is confirmed. |
@@ -34,7 +34,7 @@ Search the repo for `PLACEHOLDER` and replace:
 - Every image under `assets/placeholders/` and every film URL. Drop a new file in `assets/` (or replace the file in place) and point `image` / `src` at it.
 - `seo.url`, `sitemap.xml` and `robots.txt` if you move off GitHub Pages onto a custom domain. Leave `seo.url` empty on GitHub Pages; the build detects it.
 
-Placeholder frames are called out in the footer. Instagram is the only profile, and collaborations are a direct message to that account.
+Search this file for `PLACEHOLDER` before replacing frames. Instagram is the only profile, and collaborations are a direct message to that account.
 
 ## Add a journal note
 
@@ -42,7 +42,7 @@ Placeholder frames are called out in the footer. Instagram is the only profile, 
 2. Set `pillar` to `travel`, `nature`, `growth` or `lifestyle`.
 3. Point `image` at a small thumbnail.
 4. Set `status` to `"upcoming"` or `"placeholder"` when the note is not finished. Leave it off for a piece that is ready.
-5. Set `hrefKey` to a section key (`"portugal"`, …) when the card should open that part of the page.
+5. Set `hrefKey` to a section key (`"about"`, `"journal"`, `"social"`) when the card should open that part of the page.
 
 `journal.preview` is how many notes show before **More stories**.
 
